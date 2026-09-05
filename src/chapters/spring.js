@@ -14,10 +14,14 @@ export const spring = {
   fenceRadius: 34,
   sunlight: { x: 30, y: 40, z: -20 },
   pond: { x: -14, z: 14, r: 5 },
+  hills: [{ x: 14, z: -12, r: 9, h: 2.2 }, { x: -12, z: -20, r: 8, h: 1.6 }, { x: 8, z: 22, r: 7, h: 1.4 }],
+  weather: { wind: { heading: 0.8, strength: 0.6, variability: 1.0, gustiness: 0.2 }, showers: { every: [60, 120], duration: 25, radius: 6, speed: 1.2 }, snow: null,
+    thermals: [{ x: 12, z: 6, r: 4, lift: 1.2 }, { x: -4, z: -6, r: 4, lift: 1.2 }, { x: 4, z: 20, r: 3.5, lift: 1.0 }] },
   trees: [
     { x: 24, z: 6, h: 9 }, { x: -22, z: -12, h: 8 }, { x: 4, z: -26, h: 10 },
     { x: -6, z: 27, h: 8 }, { x: 26, z: -18, h: 7 }, { x: -27, z: 8, h: 9 },
     { x: 14, z: 24, h: 8 }, { x: 22, z: 20, h: 6 },
+    { x: 4, z: -8, h: 7 }, { x: -6, z: 12, h: 6 }, { x: 20, z: -4, h: 8 },
   ],
   flowers: [
     { id: 'lantana', name: 'Lantana', colour: 0xff8a3d, x: 12, z: 6, h: 1.4,
@@ -51,6 +55,7 @@ export const spring = {
     { type: 'branch', x: -5, y: 1.4, z: -9, len: 7, rot: 1.2, r: 0.25 },
     { type: 'branch', x: 3, y: 1.5, z: 11, len: 6, rot: 0.2, r: 0.25 },
     { type: 'rain', x: -13, z: 4, r: 3.5 },
+    { type: 'trunk', x: 4, z: -8, r: 0.5, top: 3.5 }, { type: 'trunk', x: -6, z: 12, r: 0.45, top: 3 }, { type: 'trunk', x: 20, z: -4, r: 0.55, top: 4 },
   ],
   missions: [
     { card: "It's warm today. Let's see what's blooming.",

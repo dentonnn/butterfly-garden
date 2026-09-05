@@ -12,10 +12,14 @@ export const autumn = {
   predatorCost: 'restart-leg',
   tracks: ['autumnwind', 'pond', 'migration'],
   look: { sky: 0xf6c98a, ground: 0x9db85a, trunk: 0x6e4a2b, canopy: [0xd9772e, 0xb3541e], bare: false, frost: false, groundLeaves: true, pondFrozen: false },
+  hills: [{ x: 17, z: -15, r: 9, h: 2.5 }, { x: -10, z: -19, r: 8, h: 2.0 }, { x: -40, z: 2, r: 10, h: 1.5 }],
+  weather: { wind: { heading: 1.57, strength: 1.4, variability: 0.8, gustiness: 0.8 }, showers: null, snow: null,
+    thermals: [{ x: 14, z: 4, r: 4, lift: 1.4 }, { x: 5, z: 21, r: 4, lift: 1.2 }] },
   trees: [
     { x: 24, z: 6, h: 9 }, { x: -22, z: -12, h: 8 }, { x: 4, z: -26, h: 10 },
     { x: -6, z: 27, h: 8 }, { x: 26, z: -18, h: 7 }, { x: -27, z: 8, h: 9 },
     { x: 14, z: 24, h: 8 }, { x: 22, z: 20, h: 6 }, { x: -50, z: 16, h: 9 }, { x: -64, z: -18, h: 8 },
+    { x: 2, z: -10, h: 8 }, { x: -8, z: 4, h: 7 },
   ],
   flowers: [
     { id: 'bidens', name: 'Bidens', colour: 0xfff1b0, x: 14, z: 4, h: 1.3,
@@ -49,6 +53,8 @@ export const autumn = {
     { type: 'branch', x: -5, y: 1.4, z: -9, len: 7, rot: 1.2, r: 0.25 },
     { type: 'branch', x: 3, y: 1.5, z: 11, len: 6, rot: 0.2, r: 0.25 },
     { type: 'branch', x: -44, y: 1.6, z: 2, len: 8, rot: 0.4, r: 0.3 },
+    { type: 'trunk', x: 2, z: -10, r: 0.55, top: 4 }, { type: 'trunk', x: -8, z: 4, r: 0.5, top: 3.5 },
+    { type: 'hollow', id: 'old-oak', x: 9, z: 12, r: 1.7, top: 9, hole: { y: 2.6, r: 1.0, rot: 0.4 } },
   ],
   missions: [
     { card: 'The leaves are turning. The wind is waking up.',
@@ -63,6 +69,9 @@ export const autumn = {
     { card: 'Something is sitting very still on the cosmos.',
       flowers: ['duranta', 'cosmos', 'chrysanthemum'], sunset: 110, predators: [{ type: 'mantis', mode: 'pass', leg: 1 }, { type: 'dragonfly', mode: 'hunt', leg: 2 }],
       reward: { effect: 'gather', card: 'Friends gather on the roost. Tomorrow we fly together.' } },
+    { card: 'A big shadow is circling. If the kite comes, fly through the old hollow tree.',
+      flowers: ['chrysanthemum', 'bidens', 'cosmos'], predators: [{ type: 'kite', mode: 'chase', leg: 1, holes: ['old-oak'] }],
+      reward: { effect: 'kite-feather', card: 'The kite gave up. A feather drifted down as a trophy.' } },
     { card: 'Time to fly with the others, to the far meadow and back.',
       flowers: ['meadow-eupatorium', 'meadow-bidens', 'chrysanthemum'], wind: { heading: 1.57, strength: 2.2 }, sunset: 150, fenceRadius: 70,
       predators: [{ type: 'sparrow', mode: 'pass', leg: 2 }],

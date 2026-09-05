@@ -10,7 +10,8 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 
 ## Play
 
-- Arrows ← → turn, ↑ ↓ climb and dive. Or hold the mouse and drag.
+- Arrows ← → turn, ↑ ↓ climb and dive. Or hold the mouse and drag. Flight has inertia: she banks into turns and coasts.
+- SHIFT flies faster (drains nectar faster), Z flies slower, the mouse wheel sets a cruising speed. The blue/orange gauge shows speed.
 - SPACE folds wings and holds still. Use it on a glowing leaf when a bird comes.
 - Follow the dotted path to the lit flower. Drink from three flowers, fly home.
 - "Helper wings" on the title screen sets how much the butterfly flies itself.
@@ -27,6 +28,14 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 
 Being caught in autumn and winter sends her back to the start of that flight minus a third of the tank. Every new predator gets one free pass before it can touch her.
 
+## Weather and terrain
+
+Every chapter has live weather: wind that shifts and gusts (the HUD arrow points where the wind blows relative to her nose), spring showers that drift across the garden, winter snow that slows her, and warm thermals (faint golden patches) that lift her for free. The garden has hills (some flowers sit on hilltops, the Bauhinia blooms at the top of a tree), trees to dodge, and hollow trees with a hole to fly through.
+
+## The kite
+
+Autumn mission 5 and winter mission 6: a black kite chases her and the hide leaf is no use. Fly through the glowing hollow tree (hold SHIFT to stay ahead); the kite cannot follow. Winter has two hollow trees to thread.
+
 ## Music
 
 Six generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
@@ -37,7 +46,7 @@ Six generated tracks in `src/music/tracks.js` (note names, easy to change). Each
 
 The simulation modules (`src/flight.js`, `src/missions.js`, `src/hazards.js`) are pure and unit-tested.
 Rendering, sound and UI are checked by playing. In the browser console, `__bg()` returns the live game
-state, `__bgJump(n)` skips to mission `n` (0-based), `__bgTeleport(x, y, z)`, `__bgTank(v)` and `__bgSunset(seconds)` set up situations for play-testing.
+state, `__bgJump(n)` skips to mission `n` (0-based), `__bgTeleport(x, y, z, heading)`, `__bgTank(v)`, `__bgSunset(seconds)` and `__bgWeather(patch)` set up situations for play-testing.
 
 ## Add a chapter
 
@@ -48,4 +57,5 @@ Positions are metres from the centre of the garden; colours are hex numbers. `te
 
 - Spring spec: `docs/superpowers/specs/2026-09-05-butterfly-garden-design.md`
 - Batch 2 spec (pause, chapters, autumn, winter, music): `docs/superpowers/specs/2026-09-05-autumn-winter-pause-music-design.md`
+- Batch 3 spec (speed & inertia, weather, terrain, kite): `docs/superpowers/specs/2026-09-05-flight-weather-terrain-kite-design.md`
 - Plans: `docs/superpowers/plans/`

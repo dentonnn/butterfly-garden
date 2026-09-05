@@ -3,10 +3,12 @@ import { CHAPTERS, getChapter } from './chapters/index.js';
 import { TRACKS, getTrack } from './music/tracks.js';
 import { createButterfly, step, forward, distanceXZ } from './flight.js';
 import * as M from './missions.js';
-import { checkHazards, branchPushOut, inShade, nearestLeaf, onLeaf, createWebTrap, wiggle, isFree, createEncounter, stepEncounter, RESOLVE_TIME } from './hazards.js';
+import { checkHazards, branchPushOut, trunkPushOut, crossedHole, inShade, nearestLeaf, onLeaf, createWebTrap, wiggle, isFree, createEncounter, stepEncounter, RESOLVE_TIME, createChase, stepChase, CHASE_RESOLVE } from './hazards.js';
+import { groundHeight } from './terrain.js';
+import { createWeather, stepWeather, windVector, inShower, thermalLift, setBaseWind } from './weather.js';
 import { createAudio } from './audio.js';
 import { buildGarden } from './garden.js';
-import { makeButterfly, makeBird, makeDragonfly } from './butterfly.js';
+import { makeButterfly, makeBird, makeDragonfly, makeKite } from './butterfly.js';
 import { createUI } from './ui.js';
 
 // ---------- chapter and settings
@@ -16,6 +18,15 @@ const SETTINGS_KEY = 'butterfly-garden.settings';
 const HIDE_FACT = 'Folded wings show the brown underside, so the bird thinks she is a leaf.';
 const HIDE_FACTS = { fold: 'She folded up like a leaf and the mantis lost sight of her.', climb: 'Lizards cannot jump. Up high she is safe.', leaf: HIDE_FACT };
 const LEAF_TYPES = ['bulbul', 'dragonfly', 'sparrow'];
+const KITE_FACT = 'Kites are too big to follow her through the hollow tree.';
+const gy = (x, z) => groundHeight(x, z, chapter.hills ?? []);
+// hazards with heights lifted onto the terrain (data heights are relative to the ground)
+const HZ = chapter.hazards.map(h => {
+  if (h.type === 'hollow') return { ...h, hole: { ...h.hole, y: h.hole.y + gy(h.x, h.z) } };
+  if (h.y != null) return { ...h, y: h.y + gy(h.x, h.z) };
+  return h;
+});
+const hollowById = (id) => HZ.find(h => h.type === 'hollow' && h.id === id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false }; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
@@ -43,10 +54,14 @@ const friends = []; let friendCount = 0;
 function ensureFriends(n) { friendCount = Math.max(friendCount, n); while (friends.length < friendCount) { const f = makeButterfly({ colour: FRIEND_COLOURS[friends.length % FRIEND_COLOURS.length], edge: 0x3b1d3a, scale: 0.85 }); scene.add(f.group); friends.push(f); } }
 const bird = makeBird(); bird.group.visible = false; scene.add(bird.group);
 const dragonfly = makeDragonfly(); scene.add(dragonfly.group);
+const kite = makeKite(); kite.group.visible = false; scene.add(kite.group);
 const allGifts = chapter.flowers.map(f => f.gift);
 
 // ---------- state
-let b = createButterfly({ x: chapter.home.x, y: 2.8, z: chapter.home.z + 1, heading: 0 });
+let b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
+let prevB = b;
+let weather = createWeather(chapter.weather, (Date.now() % 100000) + 1);
+let chase = null, chaseHandled = false, chaseHoleSide = 'in', lastGust = 0, lastThermal = -99, wheelBias = 0;
 let ms = M.createMissionState();
 let paused = true, menuOpen = false;
 let cardStage = 'mission';       // 'reward' | 'mission'
@@ -79,9 +94,11 @@ let drag = null;
 renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; });
 addEventListener('pointermove', e => { if (drag) { drag.dx = (e.clientX - drag.x) / (innerWidth * 0.18); drag.dy = (e.clientY - drag.y) / (innerHeight * 0.18); } });
 addEventListener('pointerup', () => { drag = null; });
-const input = { turn: 0, climb: 0, fold: false };
+addEventListener('wheel', e => { wheelBias = clamp(wheelBias - e.deltaY / 600, -1, 1); }, { passive: true });
+const input = { turn: 0, climb: 0, fold: false, speed: 0 };
 function readInput() {
   let turn = 0, climb = 0;
+  input.speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1 : keys.has('KeyZ') ? -1 : wheelBias;
   if (keys.has('ArrowLeft') || keys.has('KeyA')) turn += 1;
   if (keys.has('ArrowRight') || keys.has('KeyD')) turn -= 1;
   if (keys.has('ArrowUp') || keys.has('KeyW')) climb += 1;
@@ -137,8 +154,8 @@ function setupMission() {
   const m = missionNow();
   fenceRadius = m.fenceRadius ?? chapter.fenceRadius; garden.setFenceRadius(fenceRadius);
   garden.setOpen(m.open ?? null);
-  if (m.wind) { const f = forward(m.wind.heading); windVec = { x: f.x * m.wind.strength, z: f.z * m.wind.strength }; } else windVec = null;
-  garden.setWind(windVec); ui.setWind(m.wind ? m.wind.strength : null);
+  weather = setBaseWind(weather, m.wind ? { heading: m.wind.heading, strength: m.wind.strength } : null);
+  windVec = windVector(weather); garden.setWind(windVec);
   sunsetTotal = m.sunset ? m.sunset + (ms.gifts.includes('nightsight') ? 20 : 0) : null; sunsetLeft = sunsetTotal;
   ui.setSunset(sunsetLeft); garden.setDusk(0);
   refreshTarget();
@@ -165,14 +182,25 @@ function applyReward(effect, silent = false) {
 }
 
 // ---------- targets
-function flowerPoint(id) { const st = garden.flowers.get(id); return { x: st.data.x, y: st.data.h + 0.4, z: st.data.z }; }
+function flowerPoint(id) { const st = garden.flowers.get(id); return { x: st.data.x, y: st.data.pos.y + 0.4, z: st.data.z }; }
 function nearestOpenFlowerId() { let best = null, bd = Infinity; for (const [id, st] of garden.flowers) { if (st.data.open === false) continue; const d = distanceXZ(b, st.data); if (d < bd) { bd = d; best = id; } } return best; }
+function holePoints(h) { const f = forward(h.hole.rot); return { entry: { x: h.x - f.x * 4, y: h.hole.y, z: h.z - f.z * 4 }, exit: { x: h.x + f.x * 4, y: h.hole.y, z: h.z + f.z * 4 }, f }; }
 function targetPoint() {
-  if (enc && enc.phase === 'hunting' && enc.hideType === 'leaf' && encLeaf) return { x: encLeaf.x, y: 1.3, z: encLeaf.z };
+  if (chase && chase.phase !== 'done' && chase.phase !== 'resolved') {
+    const h = hollowById(chase.holes[chase.holeIndex]); if (h) {
+      const { entry, exit, f } = holePoints(h);
+      // approach from whichever side she is on, then aim for the far side
+      const side = (b.x - h.x) * f.x + (b.z - h.z) * f.z;   // +: on the exit side
+      const near = side > 0 ? exit : entry, far = side > 0 ? entry : exit;
+      const dNear = distanceXZ(b, near);
+      return chaseHoleSide === 'through' || dNear < 2.0 ? { x: far.x, y: far.y, z: far.z } : { x: near.x, y: near.y, z: near.z };
+    }
+  }
+  if (enc && enc.phase === 'hunting' && enc.hideType === 'leaf' && encLeaf) return { x: encLeaf.x, y: gy(encLeaf.x, encLeaf.z) + 1.3, z: encLeaf.z };
   let p;
   if (M.isTired(ms)) { const id = nearestOpenFlowerId(); p = id ? flowerPoint(id) : garden.homePos; }
   else { const id = M.currentTargetId(ms, chapter); if (!id) return null; p = id === 'home' ? garden.homePos : flowerPoint(id); }
-  if (enc && enc.phase === 'hunting' && enc.hideType === 'climb') return { ...p, y: 3.2 };
+  if (enc && enc.phase === 'hunting' && enc.hideType === 'climb') return { ...p, y: gy(b.x, b.z) + 3.2 };
   if (enc && enc.phase !== 'done' && enc.hideType === 'fold') {
     // hover short of the flower until she has folded up and the mantis has lost her
     const d = Math.max(distanceXZ(b, p), 0.01), hold = 3.5;
@@ -180,7 +208,7 @@ function targetPoint() {
   }
   return p;
 }
-function landingBlocked() { return !!(enc && enc.hideType === 'fold' && enc.phase !== 'done'); }
+function landingBlocked() { return !!(enc && enc.hideType === 'fold' && enc.phase !== 'done') || !!(chase && chase.phase !== 'done'); }
 
 // ---------- events from the mission machine
 function handleEvents(events) {
@@ -216,18 +244,33 @@ function finishLanding() {
   b = { ...b, y: l.pos.y + 1.2 };
   if (l.kind === 'home') {
     cardStage = 'reward'; paused = true; ui.showCard(pendingCard, ms.phase === 'chapter-done' ? 'The end' : 'Next'); ui.showBanner(null);
-    sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setWind(null); ui.setWind(null); garden.setFenceRadius(chapter.fenceRadius);
+    sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setFenceRadius(chapter.fenceRadius); weather = setBaseWind(weather, null);
   }
   else audio.sfx('takeoff');
 }
 function nightFall() {
   ms = M.restartMission(ms); clearEncounter();
-  b = createButterfly({ x: chapter.home.x, y: 2.8, z: chapter.home.z + 1, heading: 0 });
-  sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setWind(null); ui.setWind(null); trap = null;
+  b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
+  sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); trap = null; clearChase(); weather = setBaseWind(weather, null);
   cardStage = 'reward'; paused = true; ui.showBanner(null); ui.showCard('The night turned cold. Let\'s try again in the morning.', 'Morning');
 }
 
 // ---------- predator encounter
+function clearChase() { chase = null; kite.group.visible = false; garden.setHollowGlow(null); }
+function resolveChase(result) {
+  if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
+  else { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); }
+}
+function stepChaseFrame(dt) {
+  const holeId = chase.holes[chase.holeIndex];
+  const h = holeId ? hollowById(holeId) : null;
+  const passedHole = h && chase.phase === 'chasing' && crossedHole(prevB, b, h) ? holeId : null;
+  const before = chase.holeIndex;
+  chase = stepChase(chase, dt, { butterflySpeed: b.speed, passedHole });
+  if (chase.holeIndex !== before) { audio.sfx('chime'); chaseHoleSide = 'in'; garden.setHollowGlow(chase.holes[chase.holeIndex] ?? null); if (chase.phase === 'chasing') say('Through!', 'One more hollow tree ahead.', 3000); }
+  if (chase.phase === 'resolved' && !chaseHandled) { chaseHandled = true; resolveChase(chase.result); }
+  if (chase.phase === 'done') { const tr = getTrack(chapter.tracks[ms.missionIndex % chapter.tracks.length]); audio.setTrack(tr); ui.setTrackName(tr.name); audio.setDanger(false); clearChase(); }
+}
 function clearEncounter() { enc = null; encLeaf = null; encType = null; garden.setLeafGlow(null); audio.setDanger(false); bird.group.visible = false; garden.setShadow(null); }
 function maybeStartEncounter() {
   const m = missionNow();
@@ -238,6 +281,15 @@ function maybeStartEncounter() {
     const tgt = targetPoint(); if (!tgt) continue;
     const d = distanceXZ(b, tgt);
     let go = false;
+    if (p.type === 'kite') {
+      if (chase || d < 8 || time - flightStart < 3) continue;
+      ms = M.markPredatorFired(ms, i);
+      chase = createChase({ holes: p.holes, kiteSpeed: p.kiteSpeed ?? 5.4 }); chaseHandled = false; chaseHoleSide = 'in';
+      kite.group.visible = true; kite.group.position.set(b.x - 10, b.y + 8, b.z - 6);
+      audio.setTrack(getTrack('migration')); ui.setTrackName('Migration'); audio.setDanger(true); audio.sfx('whoosh');
+      garden.setHollowGlow(p.holes[0]);
+      return;
+    }
     if (LEAF_TYPES.includes(p.type)) go = d > 7 && time - flightStart >= 3;
     else if (p.type === 'mantis') go = d < 6 && tgtId !== 'home';
     else if (p.type === 'lizard') { const lp = garden.lizardPos(); go = !!lp && distanceXZ(b, lp) < 7; }
@@ -284,11 +336,13 @@ function birdPose() {
 // ---------- banners
 function updateBanner() {
   let kind = null, text = '';
-  if (enc && enc.phase === 'hunting') {
+  if (chase && chase.phase === 'chasing') { kind = 'encounter'; text = '🦅 A kite! Fly through the hollow tree — hold SHIFT to go faster'; ui.setBannerProgress(1 - clamp(chase.gap / 12, 0, 1)); }
+  else if (chase && chase.phase === 'announce') { kind = 'encounter'; text = 'A big shadow…'; ui.setBannerProgress(0); }
+  else if (enc && enc.phase === 'hunting') {
     kind = 'encounter';
     if (enc.hideType === 'fold') text = 'A mantis! Press SPACE to fold up';
     else if (enc.hideType === 'climb') text = 'A lizard! Fly UP, above the grass';
-    else text = onLeaf(b, encLeaf) ? 'On the leaf! Hold SPACE to hide' : 'A bird! Fly to the glowing leaf';
+    else text = onLeaf({ ...b, y: b.y - gy(b.x, b.z) }, encLeaf) ? 'On the leaf! Hold SPACE to hide' : 'A bird! Fly to the glowing leaf';
     ui.setBannerProgress(enc.progress);
   }
   else if (enc && enc.phase === 'announce') { kind = 'encounter'; text = 'A shadow…'; ui.setBannerProgress(0); }
@@ -307,7 +361,14 @@ function simulate(dt) {
     sunsetLeft -= dt; ui.setSunset(sunsetLeft); garden.setDusk(1 - Math.max(0, sunsetLeft) / sunsetTotal);
     if (sunsetLeft <= 0) { nightFall(); return; }
   }
-  const hz = checkHazards(b, chapter.hazards);
+  // --- weather
+  const gustBefore = weather.gust;
+  weather = stepWeather(weather, chapter.weather, dt);
+  windVec = windVector(weather); garden.setWind(weather.strength > 0.3 ? windVec : null);
+  if (weather.gust > 0 && gustBefore === 0 && time - lastGust > 6) { lastGust = time; audio.sfx('gust'); say('Whoosh!', 'A gust of wind. Hold your course.', 2500); }
+  garden.setShower(weather.shower ? { x: weather.shower.x, z: weather.shower.z } : null);
+  if (chapter.weather?.snow) garden.setSnow(true);
+  const hz = checkHazards(b, HZ);
 
   if (trap) {
     trap = wiggle(trap, input.turn);
@@ -316,32 +377,41 @@ function simulate(dt) {
   }
   if (hz.web && time > webCooldownUntil) { trap = createWebTrap(); audio.sfx('web'); return; }
 
-  const cold = hz.rain || inShade(b, chapter.trees);
+  const raining = hz.rain || inShower(weather, b);
+  const cold = raining || inShade(b, chapter.trees);
   let mul = 1;
-  if (cold) { mul = 0.6; if (time - lastShiver > 8) { lastShiver = time; audio.sfx('shiver'); say('Brrr', hz.rain ? 'Rain! Butterflies need sunshine to fly.' : 'Shade is chilly. Butterflies need sunshine to fly.'); } }
+  if (cold) { mul = 0.6; if (time - lastShiver > 8) { lastShiver = time; audio.sfx('shiver'); say('Brrr', raining ? 'Rain! Butterflies need sunshine to fly.' : 'Shade is chilly. Butterflies need sunshine to fly.'); } }
   else if (ms.gifts.includes('sunwings') || ms.gifts.includes('sunseeker')) mul = 1.25;
   if (ms.gifts.includes('quick')) mul *= 1.15;
+  if (chapter.weather?.snow) mul *= chapter.weather.snow.slow;
   b.speedMul = mul; b.tired = M.isTired(ms);
+  const lift = cold ? 0 : thermalLift(chapter.weather, b);
+  if (lift > 0 && time - lastThermal > 20) { lastThermal = time; say('Warm air!', 'A thermal lifts her for free. Butterflies ride rising warm air.', 4000); }
 
   const target = targetPoint();
-  const assisted = (enc && enc.phase === 'hunting') || M.isTired(ms);
+  const assisted = (enc && enc.phase === 'hunting') || M.isTired(ms) || (chase && chase.phase === 'chasing');
   const k = assisted ? Math.max(helperK, 1.5) : helperK;
-  b = step(b, input, target, dt, { k, fence: { x: chapter.home.x, z: chapter.home.z, radius: fenceRadius }, wind: windVec, windMul: ms.gifts.includes('steady') ? 0.5 : 1 });
+  prevB = b;
+  b = step(b, input, target, dt, { k, fence: { x: chapter.home.x, z: chapter.home.z, radius: fenceRadius }, wind: windVec, windMul: ms.gifts.includes('steady') ? 0.5 : 1, ground: gy, lift });
   if (hz.branch) { b = { ...b, ...branchPushOut(b, hz.branch) }; if (time - lastThud > 0.5) { lastThud = time; audio.sfx('thud'); } }
+  if (hz.trunk) { const p = trunkPushOut(b, hz.trunk); b = { ...b, x: p.x, z: p.z }; if (time - lastThud > 0.5) { lastThud = time; audio.sfx('thud'); } }
+  ui.setSpeed(b.mul); ui.setWind(weather.strength, weather.heading - b.heading);
+  if (chase) stepChaseFrame(dt);
 
   if (enc) {
-    enc = stepEncounter(enc, dt, { onLeaf: onLeaf(b, encLeaf), folded: b.folded, high: b.y > 2.0 });
+    const rel = { ...b, y: b.y - gy(b.x, b.z) };
+    enc = stepEncounter(enc, dt, { onLeaf: onLeaf(rel, encLeaf), folded: b.folded, high: rel.y > 2.0 });
     if (enc.phase === 'resolved' && !encHandled) { encHandled = true; resolveEncounter(enc.result); }
     if (enc.phase === 'done') clearEncounter();
   } else maybeStartEncounter();
 
-  ms = M.drainTank(ms, dt, chapter);
+  ms = M.drainTank(ms, dt * (0.6 + 0.4 * b.mul * b.mul), chapter);
   ui.setTank(ms.tank);
 
   if (time > noLandUntil && !landingBlocked()) {
     for (const [id, st] of garden.flowers) {
       if (st.data.open === false) continue;
-      if (distanceXZ(b, st.data) < 1.3 && Math.abs(b.y - st.data.h) < 1.6) { startLanding('flower', id, st.data.pos); return; }
+      if (distanceXZ(b, st.data) < 1.3 && Math.abs(b.y - st.data.pos.y) < 1.6) { startLanding('flower', id, st.data.pos); return; }
     }
     if (M.currentTargetId(ms, chapter) === 'home' && distanceXZ(b, chapter.home) < 3.2) startLanding('home', null, garden.homePos);
   }
@@ -387,13 +457,22 @@ function animate(dt) {
   }
   dragonfly.update(time);
 
+  if (chase) {
+    let kp;
+    if (chase.phase === 'announce') { const u = chase.t / 2; kp = new THREE.Vector3(b.x - f.x * 14 + 4 * u, b.y + 8 - 4 * u, b.z - f.z * 14); }
+    else if (chase.phase === 'chasing') kp = new THREE.Vector3(b.x - f.x * chase.gap, b.y + 1.5 + Math.min(chase.gap, 6) * 0.3, b.z - f.z * chase.gap);
+    else { const u = clamp(chase.t / CHASE_RESOLVE, 0, 1); kp = chase.result === 'escaped' ? new THREE.Vector3(b.x - f.x * (chase.gap + u * 10), b.y + 2 + u * 14, b.z - f.z * (chase.gap + u * 10)) : new THREE.Vector3(b.x + f.x * u * 12, b.y + 1 + u * 10, b.z + f.z * u * 12); }
+    kite.group.position.copy(kp); kite.group.lookAt(new THREE.Vector3(b.x, b.y, b.z)); kite.update(time); garden.setShadow(chase.phase === 'done' ? null : kp);
+  }
   const close = enc && enc.phase === 'resolved' && enc.result === 'hidden';
-  const dist = close ? 3 : 6, height = close ? 1.2 : 2.6;
+  const chasing = chase && chase.phase === 'chasing';
+  const dist = close ? 3 : chasing ? 8 : 6, height = close ? 1.2 : chasing ? 3.5 : 2.6;
   const desired = new THREE.Vector3(b.x - f.x * dist, b.y + height, b.z - f.z * dist);
   const a = 1 - Math.exp(-dt * 3.5);
   camera.position.lerp(desired, a);
   camLook.lerp(new THREE.Vector3(b.x + f.x * 3, b.y + 0.3, b.z + f.z * 3), a);
   camera.lookAt(camLook);
+  garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
 }
 
 function frame(now) {
@@ -414,8 +493,9 @@ ui.showTitle({ canContinue });
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.
-window.__bg = () => ({ b, ms, enc, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, time: +time.toFixed(1) });
-window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); showMissionCard(); };
+window.__bg = () => ({ b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
+window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
+window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };
 window.__bgTank = (v) => { ms = { ...ms, tank: v }; };
 window.__bgSunset = (s) => { if (sunsetLeft != null) sunsetLeft = s; };
