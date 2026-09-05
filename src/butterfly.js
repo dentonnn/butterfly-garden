@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
+import { toon, addOutline } from './style.js';
 
-const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, ...extra });
+const lambert = (color, extra = {}) => toon(color, { side: THREE.DoubleSide, ...extra });
+const shadowed = (m, t = 0.025) => { m.castShadow = true; addOutline(m, t); return m; };
 
 function wingGeometry(mirror) {
   const s = new THREE.Shape();
@@ -14,8 +16,8 @@ function wingGeometry(mirror) {
 
 export function makeButterfly({ colour = 0xf28c28, edge = 0x2b1d0e, scale = 1 } = {}) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.6, 3, 6), lambert(edge)); body.rotation.x = Math.PI / 2; group.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), lambert(edge)); head.position.z = 0.4; group.add(head);
+  const body = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.6, 3, 6), lambert(edge)), 0.015); body.rotation.x = Math.PI / 2; group.add(body);
+  const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), lambert(edge)), 0.015); head.position.z = 0.4; group.add(head);
   for (const s of [-1, 1]) {
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4), lambert(edge));
     ant.position.set(s * 0.08, 0.15, 0.5); ant.rotation.x = -0.9; ant.rotation.z = s * 0.35; group.add(ant);
@@ -24,8 +26,8 @@ export function makeButterfly({ colour = 0xf28c28, edge = 0x2b1d0e, scale = 1 } 
   const wings = [];
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); group.add(pivot);
-    const w = new THREE.Mesh(wingGeometry(s < 0), wingMat); pivot.add(w);
-    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(w.geometry), new THREE.LineBasicMaterial({ color: edge })); pivot.add(outline);
+    const w = new THREE.Mesh(wingGeometry(s < 0), wingMat); w.castShadow = true; pivot.add(w);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(w.geometry), new THREE.LineBasicMaterial({ color: edge, linewidth: 2 })); pivot.add(outline);
     const spot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 8), lambert(edge)); spot.rotation.x = -Math.PI / 2; spot.position.set(s * 0.9, 0.005, 0.25); pivot.add(spot);
     wings.push({ pivot, side: s });
   }
@@ -46,8 +48,8 @@ export function makeButterfly({ colour = 0xf28c28, edge = 0x2b1d0e, scale = 1 } 
 export function makeBird() {
   const group = new THREE.Group();
   const dark = lambert(0x3a3a3a);
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), dark); body.scale.set(0.8, 0.75, 1.5); group.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), lambert(0x1e1e1e)); head.position.set(0, 0.28, 0.55); group.add(head);
+  const body = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), dark), 0.03); body.scale.set(0.8, 0.75, 1.5); group.add(body);
+  const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), lambert(0x1e1e1e)), 0.03); head.position.set(0, 0.28, 0.55); group.add(head);
   const crest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), lambert(0x1e1e1e)); crest.position.set(0, 0.55, 0.45); crest.rotation.x = -0.4; group.add(crest);
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 5), lambert(0x333333)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.25, 0.85); group.add(beak);
   const vent = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), lambert(0xe0262b)); vent.position.set(0, -0.2, -0.45); group.add(vent);
@@ -82,14 +84,14 @@ export function makeDragonfly() {
 export function makeKite() {
   const group = new THREE.Group();
   const brown = lambert(0x4a3220);
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), brown); body.scale.set(0.9, 0.7, 2.0); group.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lambert(0x5a4030)); head.position.set(0, 0.2, 0.95); group.add(head);
+  const body = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), brown), 0.04); body.scale.set(0.9, 0.7, 2.0); group.add(body);
+  const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lambert(0x5a4030)), 0.03); head.position.set(0, 0.2, 0.95); group.add(head);
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 5), lambert(0xe0b020)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.15, 1.3); group.add(beak);
   for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 1.1), brown); t.position.set(s * 0.25, 0, -1.3); t.rotation.y = -s * 0.35; group.add(t); }
   const wings = [];
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); group.add(pivot);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.75), lambert(0x3c2818)); w.position.x = s * 1.3; pivot.add(w);
+    const w = shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.75), lambert(0x3c2818)), 0.03); w.position.x = s * 1.3; pivot.add(w);
     const tip = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.5), lambert(0x2a1c10)); tip.position.set(s * 2.7, 0, -0.1); tip.rotation.y = -s * 0.25; pivot.add(tip);
     wings.push({ pivot, side: s });
   }

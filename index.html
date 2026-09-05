@@ -5,60 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butterfly Garden</title>
 <style>
-  :root { --ink: #3b2a1a; --card: rgba(255, 252, 240, 0.96); --accent: #ff8a3d; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe6ff; font-family: -apple-system, "Avenir Next", "Helvetica Neue", sans-serif; color: var(--ink); }
+  :root { --ink: #f3ead6; --dim: #c9c1ad; --glass: rgba(18, 26, 30, 0.78); --glass2: rgba(28, 38, 44, 0.85); --line: rgba(243, 234, 214, 0.28); --amber: #e8b45a; --amber2: #f4d08a; --teal: #7fc4c9; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a3a44; font-family: "Avenir Next", "Helvetica Neue", -apple-system, sans-serif; color: var(--ink); letter-spacing: 0.01em; }
   canvas { display: block; }
   #overlay { position: fixed; inset: 0; pointer-events: none; }
   #overlay > * { pointer-events: auto; }
-  .hud { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; }
-  .tank { width: 220px; height: 26px; border-radius: 14px; background: rgba(255,255,255,0.55); border: 3px solid #fff; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
-  .tank > div { height: 100%; width: 50%; background: linear-gradient(90deg, #ffb703, #ffd23f); transition: width 0.3s; }
-  .tank.low > div { background: linear-gradient(90deg, #ff6b6b, #ffa8a8); }
-  .label { font-size: 18px; font-weight: 700; text-shadow: 0 1px 0 #fff; display: flex; align-items: center; gap: 8px; }
-  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; display: inline-block; }
+  .hud { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
+  .tank { width: 220px; height: 16px; border-radius: 4px; background: rgba(255,255,255,0.12); border: 1px solid var(--line); overflow: hidden; }
+  .tank > div { height: 100%; width: 50%; background: linear-gradient(90deg, #d99a3a, var(--amber2)); transition: width 0.3s; }
+  .tank.low > div { background: linear-gradient(90deg, #c0483f, #e0806f); }
+  .label { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
   .gifts { display: flex; gap: 6px; }
-  .gift { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.5); border: 2px solid #fff; display: grid; place-items: center; font-size: 20px; opacity: 0.35; filter: grayscale(1); }
-  .gift.on { opacity: 1; filter: none; background: #fff3a0; }
+  .gift { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid var(--line); display: grid; place-items: center; font-size: 17px; opacity: 0.35; filter: grayscale(1); }
+  .gift.on { opacity: 1; filter: none; background: rgba(232,180,90,0.22); border-color: var(--amber); box-shadow: 0 0 10px rgba(232,180,90,0.35); }
   .topright { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
-  button { font: inherit; font-size: 20px; font-weight: 700; color: var(--ink); background: #fff; border: 3px solid var(--accent); border-radius: 18px; padding: 10px 22px; cursor: pointer; box-shadow: 0 3px 0 var(--accent); }
-  button:active { transform: translateY(2px); box-shadow: none; }
-  button.big { font-size: 28px; padding: 16px 40px; }
-  .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--card); border-radius: 28px; padding: 32px 40px; max-width: 620px; width: calc(100% - 64px); box-sizing: border-box; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
-  .card h1 { font-size: 44px; margin: 0 0 8px; }
-  .card p { font-size: 26px; line-height: 1.35; margin: 12px 0 24px; }
-  .card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .card small { display: block; margin-top: 18px; font-size: 15px; opacity: 0.7; }
-  .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--card); border-radius: 18px; padding: 14px 22px; max-width: 560px; font-size: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); transition: opacity 0.4s; }
-  .toast b { display: block; font-size: 16px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
-  .banner { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); background: rgba(60, 30, 10, 0.85); color: #fff; border-radius: 16px; padding: 12px 24px; font-size: 24px; font-weight: 700; text-align: center; min-width: 320px; }
-  .banner .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.25); margin-top: 8px; overflow: hidden; }
-  .banner .bar > div { height: 100%; background: #ffd23f; width: 0%; }
-  .banner.web { background: rgba(255,255,255,0.9); color: var(--ink); }
-  .banner.tired { background: rgba(80, 100, 200, 0.85); }
+  button { font: inherit; font-size: 18px; font-weight: 600; color: var(--ink); background: var(--glass2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 22px; cursor: pointer; letter-spacing: 0.03em; transition: border-color 0.15s, background 0.15s; }
+  button:hover { border-color: var(--amber); }
+  button:active { background: rgba(232,180,90,0.25); }
+  button.big { font-size: 26px; padding: 16px 44px; border-color: var(--amber); box-shadow: 0 0 0 1px rgba(232,180,90,0.25), 0 8px 28px rgba(0,0,0,0.3); }
+  button.small { font-size: 15px; padding: 6px 14px; }
+  button.on { background: rgba(232,180,90,0.22); border-color: var(--amber); color: var(--amber2); }
+  .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 32px 44px; max-width: 640px; width: calc(100% - 64px); box-sizing: border-box; text-align: center; box-shadow: 0 16px 48px rgba(0,0,0,0.4); backdrop-filter: blur(8px); }
+  .card::before { content: ''; position: absolute; left: 44px; right: 44px; top: 14px; height: 1px; background: linear-gradient(90deg, transparent, var(--amber), transparent); opacity: 0.8; }
+  .card h1 { font-size: 40px; margin: 6px 0 6px; font-weight: 600; letter-spacing: 0.02em; }
+  .card p { font-size: 25px; line-height: 1.4; margin: 12px 0 24px; color: var(--ink); }
+  .card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  .card small { display: block; margin-top: 18px; font-size: 14px; color: var(--dim); }
+  .menu .row { margin: 10px 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center; font-size: 17px; color: var(--dim); }
+  .menu h1 { font-size: 32px; }
+  .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--glass); border: 1px solid var(--line); border-radius: 10px; padding: 14px 22px; max-width: 580px; font-size: 19px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); transition: opacity 0.4s; backdrop-filter: blur(6px); }
+  .toast b { display: block; font-size: 13px; color: var(--amber); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 2px; }
+  .banner { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); background: rgba(90, 30, 20, 0.86); color: var(--ink); border: 1px solid rgba(255,180,140,0.35); border-radius: 10px; padding: 12px 24px; font-size: 22px; font-weight: 600; text-align: center; min-width: 320px; backdrop-filter: blur(6px); }
+  .banner .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); margin-top: 8px; overflow: hidden; }
+  .banner .bar > div { height: 100%; background: var(--amber2); width: 0%; }
+  .banner.web { background: var(--glass); }
+  .banner.tired { background: rgba(40, 60, 110, 0.85); }
+  .flash { }
   #overlay > .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
-  .disc { position: absolute; inset: 40px; background: var(--card); border-radius: 28px; padding: 24px 32px; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
-  .disc h2 { margin: 0 0 12px; font-size: 32px; }
+  .disc { position: absolute; inset: 40px; background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 24px 32px; overflow: auto; box-shadow: 0 16px 48px rgba(0,0,0,0.4); backdrop-filter: blur(8px); }
+  .disc h2 { margin: 0 0 12px; font-size: 28px; font-weight: 600; }
   .disc ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  .disc li { background: #fff; border-radius: 16px; padding: 12px 16px; font-size: 18px; }
-  .disc li b { display: block; font-size: 20px; margin-bottom: 4px; }
+  .disc li { background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 17px; color: var(--dim); }
+  .disc li b { display: block; font-size: 18px; margin-bottom: 4px; color: var(--ink); }
   .disc .close { position: absolute; top: 16px; right: 16px; }
-  .slider { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 18px; margin-top: 12px; }
-  input[type=range] { width: 200px; }
-  .keys { font-size: 16px; opacity: 0.75; margin-top: 10px; }
-  .pause-btn { font-size: 22px; padding: 8px 14px; }
-  .menu .row { margin: 10px 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center; font-size: 18px; }
-  .menu h1 { font-size: 36px; }
-  button.small { font-size: 16px; padding: 6px 14px; }
-  button.on { background: #fff3a0; }
-  .hudx { display: flex; gap: 12px; font-size: 18px; font-weight: 700; text-shadow: 0 1px 0 #fff; align-items: center; }
+  .slider { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 17px; margin-top: 12px; color: var(--dim); }
+  input[type=range] { width: 200px; accent-color: var(--amber); }
+  .keys { font-size: 14px; color: var(--dim); margin-top: 10px; }
+  .pause-btn { font-size: 20px; padding: 8px 14px; }
+  .hudx { display: flex; gap: 12px; font-size: 16px; font-weight: 600; align-items: center; color: var(--dim); }
   .pantry { display: flex; gap: 4px; }
-  .pantry span { width: 18px; height: 22px; border-radius: 6px; border: 2px solid #fff; background: rgba(255,255,255,0.4); display: inline-block; }
-  .pantry span.on { background: #ffb703; }
+  .pantry span { width: 16px; height: 20px; border-radius: 4px; border: 1px solid var(--line); background: rgba(255,255,255,0.08); display: inline-block; }
+  .pantry span.on { background: var(--amber); }
   .speed { display: flex; gap: 3px; align-items: center; }
-  .speed span { width: 10px; height: 16px; border-radius: 3px; background: rgba(255,255,255,0.4); border: 2px solid #fff; display: inline-block; }
-  .speed span.on { background: #4fa3e0; }
-  .speed span.boost { background: #ff8a3d; }
-  .arrow { display: inline-block; transition: transform 0.3s; font-size: 20px; }
+  .speed span { width: 10px; height: 14px; border-radius: 2px; background: rgba(255,255,255,0.1); border: 1px solid var(--line); display: inline-block; }
+  .speed span.on { background: var(--teal); }
+  .speed span.boost { background: var(--amber); }
+  .arrow { display: inline-block; transition: transform 0.3s; font-size: 18px; color: var(--amber2); }
   [hidden] { display: none !important; }
 </style>
 </head>

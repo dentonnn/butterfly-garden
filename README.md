@@ -36,6 +36,10 @@ Every chapter has live weather: wind that shifts and gusts (the HUD arrow points
 
 Autumn mission 5 and winter mission 6: a black kite chases her and the hide leaf is no use. Fly through the glowing hollow tree (hold SHIFT to stay ahead); the kite cannot follow. Winter has two hollow trees to thread.
 
+## Look
+
+Cel-shaded in the spirit of Breath of the Wild: three-band toon lighting with thin outlines, a sky dome with a sun glow, blue-grey distance haze, thousands of grass blades that lean with the live wind, blobby tree canopies, a rippling pond, soft shadows, and a painterly grading pass (teal shadows, warm highlights, soft vignette). Palettes per chapter live in `src/palette.js`; the rendering pieces in `src/style.js`. Shadows can be switched off in the pause menu on slower machines.
+
 ## Garden layouts
 
 Every chapter's garden is generated from a seed: flowers, hills, pond, trees, webs, hollow trees and thermals move, while the flowers, missions and story stay. The seed is saved with your progress, so Continue gives you the same garden. New game, Restart chapter, or **Shuffle garden** in the pause menu gives a new one.
@@ -73,4 +77,5 @@ Positions are metres from the centre of the garden; colours are hex numbers. `te
 - Batch 2 spec (pause, chapters, autumn, winter, music): `docs/superpowers/specs/2026-09-05-autumn-winter-pause-music-design.md`
 - Batch 3 spec (speed & inertia, weather, terrain, kite): `docs/superpowers/specs/2026-09-05-flight-weather-terrain-kite-design.md`
 - Batch 4 spec (procedural layouts, voice narration): `docs/superpowers/specs/2026-09-05-procedural-layouts-voice-design.md`
+- Batch 5 spec (BotW art overhaul): `docs/superpowers/specs/2026-09-06-botw-art-overhaul-design.md`
 - Plans: `docs/superpowers/plans/`
