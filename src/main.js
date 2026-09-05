@@ -472,6 +472,7 @@ function animate(dt) {
   camera.position.lerp(desired, a);
   camLook.lerp(new THREE.Vector3(b.x + f.x * 3, b.y + 0.3, b.z + f.z * 3), a);
   camera.lookAt(camLook);
+  garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
 }
 
 function frame(now) {

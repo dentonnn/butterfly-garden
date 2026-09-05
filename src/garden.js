@@ -169,9 +169,10 @@ export function buildGarden(scene, chapter) {
   const hedgeGeo = new THREE.SphereGeometry(1.6, 7, 5), hedgeMat = lambert(look.bare ? 0x5f6f4f : 0x3d8f3d);
   const hedge = [];
   for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; const b = new THREE.Mesh(hedgeGeo, hedgeMat); const hx = Math.cos(a) * (chapter.fenceRadius + 1.5), hz = Math.sin(a) * (chapter.fenceRadius + 1.5); b.position.set(hx, gy(hx, hz) + 0.9, hz); b.scale.y = 0.8; scene.add(b); hedge.push({ mesh: b, a }); }
-  for (const t of chapter.trees) scene.add(makeTree(t, look, gy(t.x, t.z)));
+  const occluders = [];
+  for (const t of chapter.trees) { const tree = makeTree(t, look, gy(t.x, t.z)); scene.add(tree); tree.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; occluders.push(o); } }); }
   const hollows = new Map();
-  for (const h of chapter.hazards.filter(h => h.type === 'hollow')) { const m = makeHollow(h, look, gy(h.x, h.z)); scene.add(m.group); hollows.set(h.id, m); }
+  for (const h of chapter.hazards.filter(h => h.type === 'hollow')) { const m = makeHollow(h, look, gy(h.x, h.z)); scene.add(m.group); hollows.set(h.id, m); m.group.children.forEach(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; occluders.push(o); } }); }
 
   const pond = new THREE.Mesh(new THREE.CircleGeometry(chapter.pond.r, 32), lambert(look.pondFrozen ? 0xdfeaf2 : 0x4fa3e0)); pond.rotation.x = -Math.PI / 2; pond.position.set(chapter.pond.x, gy(chapter.pond.x, chapter.pond.z) + 0.03, chapter.pond.z); scene.add(pond);
   const lilypads = new THREE.Group(); lilypads.visible = false;
@@ -257,10 +258,18 @@ export function buildGarden(scene, chapter) {
   const feather = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.02), lambert(0x5a3a22)); feather.position.set(chapter.home.x + 4.6, gy(chapter.home.x, chapter.home.z) + 0.9, chapter.home.z - 1.2); feather.rotation.z = 0.5; feather.visible = false; scene.add(feather);
 
   let target = null;
+  const ray = new THREE.Raycaster();
   const garden = {
     flowers, leafMeshes, hazardMeshes, homeGlow,
     homePos: { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.6, z: chapter.home.z },
-    gy, hollows,
+    gy, hollows, occluders,
+    fadeOccluders(rayFrom, rayTo) {
+      // anything between the camera and the butterfly turns translucent for this frame
+      const dir = new THREE.Vector3().subVectors(rayTo, rayFrom); const len = dir.length(); dir.normalize();
+      ray.set(rayFrom, dir); ray.far = len;
+      const hits = new Set(ray.intersectObjects(occluders, false).map(h => h.object));
+      for (const o of occluders) { const want = hits.has(o) ? 0.22 : 1; if (o.material.opacity !== want) o.material.opacity = want; }
+    },
     setHollowGlow(id) { for (const [hid, m] of hollows) for (const g of m.glows) g.visible = hid === id; },
     setShower(pos) { shower.group.visible = !!pos; if (pos) shower.group.position.set(pos.x, gy(pos.x, pos.z), pos.z); },
     setSnow(on) { if (snow) snow.visible = !!on; },
