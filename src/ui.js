@@ -16,6 +16,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const tank = el('div', 'tank'); tank.appendChild(el('div')); hud.appendChild(tank);
   const label = el('div', 'label'); hud.appendChild(label);
   const gifts = el('div', 'gifts'); hud.appendChild(gifts);
+  const speedEl = el('div', 'speed'); speedEl.innerHTML = '<span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span>'; speedEl.title = 'Speed: SHIFT faster, Z slower'; hud.appendChild(speedEl);
   const hudx = el('div', 'hudx'); const sunEl = el('span'); const windEl = el('span'); const pantryEl = el('div', 'pantry'); hudx.append(sunEl, windEl, pantryEl); hud.appendChild(hudx);
   root.appendChild(hud);
 
@@ -46,7 +47,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const chRow = el('div', 'row'); title.appendChild(chRow);
   const chapterButtons = (row) => { for (const c of chapters) { const b = el('button', 'small' + (c.id === chapter.id ? ' on' : ''), `${c.subtitle}${c.done ? ' ✓' : ''}`); b.onclick = () => onChapter(c.id); row.appendChild(b); } };
   chapterButtons(chRow);
-  title.appendChild(el('div', 'keys', 'Arrows ← → turn · ↑ ↓ up and down · SPACE fold wings and hide · ESC pause<br>or hold the mouse and drag'));
+  title.appendChild(el('div', 'keys', 'Arrows ← → turn · ↑ ↓ up and down · SHIFT faster · Z slower · SPACE fold wings and hide · ESC pause<br>or hold the mouse and drag, wheel for speed'));
   root.appendChild(title);
   startBtn.onclick = () => onStart();
   newBtn.onclick = () => onNewGame();
@@ -124,7 +125,15 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
     hidePause() { menu.hidden = true; },
     setTrackName(name) { trackName.textContent = name; },
     setSunset(s) { sunEl.textContent = s == null ? '' : `🌇 ${Math.max(0, Math.ceil(s))}s`; },
-    setWind(w) { windEl.textContent = w == null ? '' : `🍃 wind ${w >= 2 ? 'strong' : w >= 1.5 ? 'medium' : 'light'}`; },
+    setWind(w, heading) {
+      if (w == null || w < 0.3) { windEl.innerHTML = ''; return; }
+      const deg = Math.round(-(heading ?? 0) * 180 / Math.PI);
+      windEl.innerHTML = `🍃 <span class="arrow" style="transform: rotate(${deg}deg)">⬆</span> ${w >= 2 ? 'strong' : w >= 1.2 ? 'medium' : 'light'}`;
+    },
+    setSpeed(mul) {
+      const n = mul >= 1.6 ? 6 : mul >= 1.3 ? 5 : mul >= 1.1 ? 4 : mul >= 0.85 ? 3 : mul >= 0.65 ? 2 : 1;
+      speedEl.querySelectorAll('span').forEach((sp, i) => { sp.className = i < n ? (i >= 3 ? 'on boost' : 'on') : ''; });
+    },
     setPantry(n, total) { pantryEl.innerHTML = ''; if (total == null) return; for (let i = 0; i < total; i++) pantryEl.appendChild(el('span', i < n ? 'on' : '')); },
     showEnd(text, next) {
       end.innerHTML = `<h1>${chapter.endTitle ?? 'Chapter complete'}</h1><p>${text}</p>`;

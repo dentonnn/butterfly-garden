@@ -78,3 +78,20 @@ export function makeDragonfly() {
   }
   return { group, update(t) { const a = 0.35 * Math.sin(t * 2 * Math.PI * 12); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
 }
+
+export function makeKite() {
+  const group = new THREE.Group();
+  const brown = lambert(0x4a3220);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), brown); body.scale.set(0.9, 0.7, 2.0); group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lambert(0x5a4030)); head.position.set(0, 0.2, 0.95); group.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 5), lambert(0xe0b020)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.15, 1.3); group.add(beak);
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 1.1), brown); t.position.set(s * 0.25, 0, -1.3); t.rotation.y = -s * 0.35; group.add(t); }
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); group.add(pivot);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.75), lambert(0x3c2818)); w.position.x = s * 1.3; pivot.add(w);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.5), lambert(0x2a1c10)); tip.position.set(s * 2.7, 0, -0.1); tip.rotation.y = -s * 0.25; pivot.add(tip);
+    wings.push({ pivot, side: s });
+  }
+  return { group, update(t) { const a = 0.18 * Math.sin(t * 2 * Math.PI * 1.2); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
+}

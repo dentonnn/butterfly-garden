@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { groundHeight } from './terrain.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 const GREEN = 0x5fae4a, DARK_GREEN = 0x3f8a3a, WOOD = 0x8b5a2b, SKY = 0xbfe6ff;
@@ -25,12 +26,17 @@ function makeFlowerStalk(colour, h, scale = 1) {
   return { group: g, head, petalMat, centreMat: centre.material };
 }
 
-function makeFlowerStation(f) {
-  const group = new THREE.Group(); group.position.set(f.x, 0, f.z);
+function makeFlowerStation(f, gy) {
+  const group = new THREE.Group(); group.position.set(f.x, gy, f.z);
   const main = makeFlowerStalk(f.colour, f.h, f.id === 'hibiscus' ? 1.5 : 1);
   group.add(main.group);
-  for (const [dx, dz, s] of [[0.9, 0.4, 0.7], [-0.7, 0.8, 0.6], [0.2, -1.0, 0.65]]) {
-    const side = makeFlowerStalk(f.colour, f.h * s, 0.7); side.group.position.set(dx, 0, dz); group.add(side.group);
+  if (f.tree) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, f.h - 0.6, 7), lambert(WOOD)); trunk.position.y = (f.h - 0.6) / 2; group.add(trunk);
+    for (const [dx, dz, dy] of [[0.9, 0.3, -0.5], [-0.8, 0.5, -0.9], [0.1, -0.9, -0.7]]) { const side = makeFlowerStalk(f.colour, 0.9, 0.7); side.group.position.set(dx, f.h + dy - 0.9, dz); group.add(side.group); }
+  } else {
+    for (const [dx, dz, s] of [[0.9, 0.4, 0.7], [-0.7, 0.8, 0.6], [0.2, -1.0, 0.65]]) {
+      const side = makeFlowerStalk(f.colour, f.h * s, 0.7); side.group.position.set(dx, 0, dz); group.add(side.group);
+    }
   }
   const bud = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 5), lambert(0x6a9a4a)); bud.scale.set(1, 1.5, 1); bud.position.y = f.h; bud.visible = false; group.add(bud);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.7, 14, 10, 1, true),
@@ -38,11 +44,11 @@ function makeFlowerStation(f) {
   beam.position.y = f.h + 7; beam.visible = false; group.add(beam);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.7, 32), new THREE.MeshBasicMaterial({ color: f.colour, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.visible = false; group.add(ring);
-  return { group, head: main.head, petalMat: main.petalMat, beam, ring, bud, data: { ...f, open: true, pos: { x: f.x, y: f.h, z: f.z } } };
+  return { group, head: main.head, petalMat: main.petalMat, beam, ring, bud, data: { ...f, open: true, gy, pos: { x: f.x, y: gy + f.h, z: f.z } } };
 }
 
-function makeTree(t, look) {
-  const g = new THREE.Group(); g.position.set(t.x, 0, t.z);
+function makeTree(t, look, gy = 0) {
+  const g = new THREE.Group(); g.position.set(t.x, gy, t.z);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, t.h * 0.5, 7), lambert(look.trunk)); trunk.position.y = t.h * 0.25; g.add(trunk);
   if (look.bare) {
     for (let i = 0; i < 4; i++) {
@@ -58,8 +64,8 @@ function makeTree(t, look) {
   return g;
 }
 
-function makeWeb(h) {
-  const g = new THREE.Group(); g.position.set(h.x, h.y, h.z); g.rotation.y = h.rot;
+function makeWeb(h, gy = 0) {
+  const g = new THREE.Group(); g.position.set(h.x, h.y + gy, h.z); g.rotation.y = h.rot;
   const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
   for (const rr of [0.33, 0.66, 1.0]) {
     const pts = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * rr * h.r, Math.sin(a) * rr * h.r, 0)); }
@@ -75,8 +81,8 @@ function makeWeb(h) {
   return g;
 }
 
-function makeBranch(h) {
-  const g = new THREE.Group(); g.position.set(h.x, h.y, h.z); g.rotation.y = h.rot;
+function makeBranch(h, gy = 0) {
+  const g = new THREE.Group(); g.position.set(h.x, h.y + gy, h.z); g.rotation.y = h.rot;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(h.r, h.r * 1.3, h.len, 7), lambert(WOOD)); m.rotation.x = Math.PI / 2; g.add(m);
   for (let i = 0; i < 5; i++) {
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 4), lambert(GREEN)); leaf.scale.set(1, 0.2, 1.6);
@@ -85,8 +91,8 @@ function makeBranch(h) {
   return g;
 }
 
-function makeRain(h) {
-  const g = new THREE.Group(); g.position.set(h.x, 0, h.z);
+function makeRain(h, gy = 0) {
+  const g = new THREE.Group(); g.position.set(h.x, gy, h.z);
   const col = new THREE.Mesh(new THREE.CylinderGeometry(h.r, h.r, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fb8ff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
   col.position.y = 4.5; g.add(col);
   const sprinkler = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 6), lambert(0x999999)); sprinkler.position.y = 0.25; g.add(sprinkler);
@@ -98,8 +104,8 @@ function makeRain(h) {
   return { group: g, drops };
 }
 
-function makeLeaf(l) {
-  const g = new THREE.Group(); g.position.set(l.x, 0, l.z);
+function makeLeaf(l, gy = 0) {
+  const g = new THREE.Group(); g.position.set(l.x, gy, l.z);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.9, 5), lambert(DARK_GREEN)); stem.position.y = 0.45; g.add(stem);
   const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.0, 8, 6), lambert(0x6fc25a)); leaf.scale.set(1.2, 0.08, 1.9); leaf.position.y = 0.95; g.add(leaf);
   const glow = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.9, 32), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
@@ -107,12 +113,25 @@ function makeLeaf(l) {
   return { mesh: g, glow, data: l };
 }
 
+function makeHollow(h, look, gy = 0) {
+  const g = new THREE.Group(); g.position.set(h.x, gy, h.z);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(h.r * 0.85, h.r, h.top, 10), lambert(look.trunk)); trunk.position.y = h.top / 2; g.add(trunk);
+  const c = new THREE.Mesh(new THREE.ConeGeometry(h.r * 3, h.top * 0.5, 9), lambert(look.canopy[0])); c.position.y = h.top + h.top * 0.2; g.add(c);
+  const face = new THREE.Group(); face.position.y = h.hole.y; face.rotation.y = h.hole.rot;
+  for (const zz of [-h.r * 1.02, h.r * 1.02]) { const d = new THREE.Mesh(new THREE.CircleGeometry(h.hole.r, 20), new THREE.MeshBasicMaterial({ color: 0x0b0704, side: THREE.DoubleSide })); d.position.z = zz; face.add(d); }
+  const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(h.hole.r, h.hole.r, h.r * 2.1, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x1a110a, side: THREE.BackSide })); tunnel.rotation.x = Math.PI / 2; face.add(tunnel);
+  const glow = new THREE.Mesh(new THREE.RingGeometry(h.hole.r + 0.05, h.hole.r + 0.35, 24), new THREE.MeshBasicMaterial({ color: 0xfff3a0, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); glow.position.z = h.r * 1.05; glow.visible = false; face.add(glow);
+  const glow2 = glow.clone(); glow2.position.z = -h.r * 1.05; face.add(glow2);
+  g.add(face);
+  return { group: g, glows: [glow, glow2], data: h };
+}
+
 function scatter(scene, geometry, material, count, radius, yFn, scaleFn) {
   const inst = new THREE.InstancedMesh(geometry, material, count);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * radius;
-    p.set(Math.cos(a) * r, yFn(), Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI); const sc = scaleFn(); s.set(sc, sc, sc);
+    const px = Math.cos(a) * r, pz = Math.sin(a) * r; p.set(px, yFn(px, pz), pz); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI); const sc = scaleFn(); s.set(sc, sc, sc);
     m.compose(p, q, s); inst.setMatrixAt(i, m);
   }
   scene.add(inst);
@@ -129,18 +148,32 @@ export function buildGarden(scene, chapter) {
   sunBall.position.set(chapter.sunlight.x * 2, chapter.sunlight.y * 1.6, chapter.sunlight.z * 2); scene.add(sunBall);
 
   const worldR = Math.max(chapter.fenceRadius, ...chapter.missions.map(m => m.fenceRadius ?? 0)) + 30;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(worldR, 64), lambert(look.ground)); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  scatter(scene, new THREE.ConeGeometry(0.12, 0.5, 4), lambert(look.bare ? 0x9aa48a : 0x4fa83f), 500, worldR - 30, () => 0.25, () => 0.7 + Math.random() * 0.8);
-  if (!look.frost) scatter(scene, new THREE.SphereGeometry(0.12, 5, 4), lambert(0xffffff), 180, chapter.fenceRadius, () => 0.2, () => 0.8 + Math.random() * 0.6);
-  if (look.frost) scatter(scene, new THREE.CircleGeometry(0.25, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 400, chapter.fenceRadius, () => 0.03, () => 0.6 + Math.random());
-  if (look.groundLeaves) scatter(scene, new THREE.CircleGeometry(0.3, 5).rotateX(-Math.PI / 2), lambert(0xd9772e), 350, chapter.fenceRadius, () => 0.04, () => 0.6 + Math.random());
+  const hills = chapter.hills ?? [];
+  const gy = (x, z) => groundHeight(x, z, hills);
+  const groundGeo = new THREE.PlaneGeometry(worldR * 2, worldR * 2, 96, 96); groundGeo.rotateX(-Math.PI / 2);
+  { const pa = groundGeo.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, gy(pa.getX(i), pa.getZ(i))); pa.needsUpdate = true; groundGeo.computeVertexNormals(); }
+  const ground = new THREE.Mesh(groundGeo, lambert(look.ground)); scene.add(ground);
+  scatter(scene, new THREE.ConeGeometry(0.12, 0.5, 4), lambert(look.bare ? 0x9aa48a : 0x4fa83f), 500, worldR - 30, (x, z) => gy(x, z) + 0.25, () => 0.7 + Math.random() * 0.8);
+  if (!look.frost) scatter(scene, new THREE.SphereGeometry(0.12, 5, 4), lambert(0xffffff), 180, chapter.fenceRadius, (x, z) => gy(x, z) + 0.2, () => 0.8 + Math.random() * 0.6);
+  if (look.frost) scatter(scene, new THREE.CircleGeometry(0.25, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 400, chapter.fenceRadius, (x, z) => gy(x, z) + 0.03, () => 0.6 + Math.random());
+  if (look.groundLeaves) scatter(scene, new THREE.CircleGeometry(0.3, 5).rotateX(-Math.PI / 2), lambert(0xd9772e), 350, chapter.fenceRadius, (x, z) => gy(x, z) + 0.04, () => 0.6 + Math.random());
+  // thermals: faint warm discs with rising sparkles
+  const thermalSparks = [];
+  for (const th of chapter.weather?.thermals ?? []) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(th.r, 24), new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.18, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.set(th.x, gy(th.x, th.z) + 0.06, th.z); scene.add(disc);
+    const N = 14, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * th.r; pos[i * 3] = th.x + Math.cos(a) * r; pos[i * 3 + 1] = gy(th.x, th.z) + Math.random() * 5; pos[i * 3 + 2] = th.z + Math.sin(a) * r; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff7c0, size: 0.18, transparent: true, opacity: 0.9 })); scene.add(pts); thermalSparks.push({ pts, base: gy(th.x, th.z) });
+  }
   // hedge marks the fence; bushes remember their angle so a gap can open for the migration
   const hedgeGeo = new THREE.SphereGeometry(1.6, 7, 5), hedgeMat = lambert(look.bare ? 0x5f6f4f : 0x3d8f3d);
   const hedge = [];
-  for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; const b = new THREE.Mesh(hedgeGeo, hedgeMat); b.position.set(Math.cos(a) * (chapter.fenceRadius + 1.5), 0.9, Math.sin(a) * (chapter.fenceRadius + 1.5)); b.scale.y = 0.8; scene.add(b); hedge.push({ mesh: b, a }); }
-  for (const t of chapter.trees) scene.add(makeTree(t, look));
+  for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; const b = new THREE.Mesh(hedgeGeo, hedgeMat); const hx = Math.cos(a) * (chapter.fenceRadius + 1.5), hz = Math.sin(a) * (chapter.fenceRadius + 1.5); b.position.set(hx, gy(hx, hz) + 0.9, hz); b.scale.y = 0.8; scene.add(b); hedge.push({ mesh: b, a }); }
+  for (const t of chapter.trees) scene.add(makeTree(t, look, gy(t.x, t.z)));
+  const hollows = new Map();
+  for (const h of chapter.hazards.filter(h => h.type === 'hollow')) { const m = makeHollow(h, look, gy(h.x, h.z)); scene.add(m.group); hollows.set(h.id, m); }
 
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(chapter.pond.r, 32), lambert(look.pondFrozen ? 0xdfeaf2 : 0x4fa3e0)); pond.rotation.x = -Math.PI / 2; pond.position.set(chapter.pond.x, 0.03, chapter.pond.z); scene.add(pond);
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(chapter.pond.r, 32), lambert(look.pondFrozen ? 0xdfeaf2 : 0x4fa3e0)); pond.rotation.x = -Math.PI / 2; pond.position.set(chapter.pond.x, gy(chapter.pond.x, chapter.pond.z) + 0.03, chapter.pond.z); scene.add(pond);
   const lilypads = new THREE.Group(); lilypads.visible = false;
   for (let i = 0; i < 6; i++) { const pad = new THREE.Mesh(new THREE.CircleGeometry(0.6, 12), lambert(0x4fbf5a)); pad.rotation.x = -Math.PI / 2; const a = i * 1.1; pad.position.set(chapter.pond.x + Math.cos(a) * chapter.pond.r * 0.55, 0.06, chapter.pond.z + Math.sin(a) * chapter.pond.r * 0.55); lilypads.add(pad); }
   scene.add(lilypads);
@@ -154,7 +187,7 @@ export function buildGarden(scene, chapter) {
   }
 
   // home: arch, log, tall flowers, glow ring
-  const home = new THREE.Group(); home.position.set(chapter.home.x, 0, chapter.home.z);
+  const home = new THREE.Group(); home.position.set(chapter.home.x, gy(chapter.home.x, chapter.home.z), chapter.home.z);
   const arch = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.16, 8, 28, Math.PI), lambert(WOOD)); arch.position.y = 0.2; home.add(arch);
   const log = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 3.2, 9), lambert(0x7a4a22)); log.rotation.z = Math.PI / 2; log.position.set(3.2, 0.5, -1.6); home.add(log);
   const honey = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), lambert(0xffb703)); honey.position.set(1.7, 0.6, -1.6); home.add(honey);
@@ -168,7 +201,7 @@ export function buildGarden(scene, chapter) {
   scene.add(home);
 
   // leaf swirl (autumn reward), hidden until earned
-  const swirl = new THREE.Group(); swirl.position.set(chapter.home.x, 0, chapter.home.z); swirl.visible = false;
+  const swirl = new THREE.Group(); swirl.position.set(chapter.home.x, gy(chapter.home.x, chapter.home.z), chapter.home.z); swirl.visible = false;
   for (let i = 0; i < 12; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.2, 5), lambert(0xd9772e)); const a = i / 12 * Math.PI * 2; l.position.set(Math.cos(a) * 3, 1 + (i % 3) * 0.5, Math.sin(a) * 3); swirl.add(l); }
   scene.add(swirl);
 
@@ -192,16 +225,26 @@ export function buildGarden(scene, chapter) {
   let wind = null;
 
   const flowers = new Map();
-  for (const f of chapter.flowers) { const st = makeFlowerStation(f); scene.add(st.group); flowers.set(f.id, st); }
-  const leafMeshes = chapter.leaves.map(l => { const m = makeLeaf(l); scene.add(m.mesh); return m; });
+  for (const f of chapter.flowers) { const st = makeFlowerStation(f, gy(f.x, f.z)); scene.add(st.group); flowers.set(f.id, st); }
+  const leafMeshes = chapter.leaves.map(l => { const m = makeLeaf(l, gy(l.x, l.z)); scene.add(m.mesh); return m; });
   const rains = [];
-  const hazardMeshes = chapter.hazards.map(h => {
-    let group;
-    if (h.type === 'web') group = makeWeb(h);
-    else if (h.type === 'branch') group = makeBranch(h);
-    else { const r = makeRain(h); group = r.group; rains.push(r); }
-    scene.add(group); return { group, data: h };
-  });
+  const hazardMeshes = [];
+  for (const h of chapter.hazards) {
+    let group = null;
+    if (h.type === 'web') group = makeWeb(h, gy(h.x, h.z));
+    else if (h.type === 'branch') group = makeBranch(h, gy(h.x, h.z));
+    else if (h.type === 'rain') { const r = makeRain(h, gy(h.x, h.z)); group = r.group; rains.push(r); }
+    if (group) { scene.add(group); hazardMeshes.push({ group, data: h }); }
+  }
+  // moving shower column and snow
+  const shower = makeRain({ x: 0, z: 0, r: chapter.weather?.showers?.radius ?? 6 }, 0); shower.group.visible = false; scene.add(shower.group); rains.push(shower);
+  let snow = null;
+  if (chapter.weather?.snow) {
+    const N = 600, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * chapter.fenceRadius; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = Math.sin(a) * r; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0.9 })); scene.add(snow);
+  }
 
   const pathGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, () => new THREE.Vector3()));
   const pathMat = new THREE.LineDashedMaterial({ color: 0xfff3a0, dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.75 });
@@ -211,11 +254,16 @@ export function buildGarden(scene, chapter) {
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.06; shadow.visible = false; scene.add(shadow);
 
   const egg = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), lambert(0xfff8e1)); egg.visible = false; scene.add(egg);
+  const feather = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.02), lambert(0x5a3a22)); feather.position.set(chapter.home.x + 4.6, gy(chapter.home.x, chapter.home.z) + 0.9, chapter.home.z - 1.2); feather.rotation.z = 0.5; feather.visible = false; scene.add(feather);
 
   let target = null;
   const garden = {
     flowers, leafMeshes, hazardMeshes, homeGlow,
-    homePos: { x: chapter.home.x, y: 2.6, z: chapter.home.z },
+    homePos: { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.6, z: chapter.home.z },
+    gy, hollows,
+    setHollowGlow(id) { for (const [hid, m] of hollows) for (const g of m.glows) g.visible = hid === id; },
+    setShower(pos) { shower.group.visible = !!pos; if (pos) shower.group.position.set(pos.x, gy(pos.x, pos.z), pos.z); },
+    setSnow(on) { if (snow) snow.visible = !!on; },
     setTarget(id) {
       target = id;
       for (const [fid, st] of flowers) { const on = fid === id; st.beam.visible = on; st.ring.visible = on; st.petalMat.emissive.setHex(on ? 0x553311 : 0x000000); }
@@ -227,8 +275,8 @@ export function buildGarden(scene, chapter) {
     setWind(v) { wind = v; windLeaves.visible = !!v; },
     setDusk(u) { const c = skyDay.clone().lerp(skyDusk, u); scene.background.copy(c); scene.fog.color.copy(c); hemi.intensity = 0.95 - 0.5 * u; sun.intensity = 1.15 - 0.7 * u; },
     setPantry(n) { jars.forEach((j, i) => { j.visible = i < n; }); },
-    placeMantis(id) { mantis.visible = !!id; if (id) { const f = flowers.get(id).data; mantis.position.set(f.x + 0.35, f.h + 0.15, f.z); } },
-    placeLizard(id) { lizard.visible = !!id; if (id) { const f = flowers.get(id).data; lizard.position.set(f.x + 1.2, 0.18, f.z + 0.8); lizard.rotation.y = -0.8; } },
+    placeMantis(id) { mantis.visible = !!id; if (id) { const f = flowers.get(id).data; mantis.position.set(f.x + 0.35, f.gy + f.h + 0.15, f.z); } },
+    placeLizard(id) { lizard.visible = !!id; if (id) { const f = flowers.get(id).data; lizard.position.set(f.x + 1.2, gy(f.x + 1.2, f.z + 0.8) + 0.18, f.z + 0.8); lizard.rotation.y = -0.8; } },
     lizardPos() { return lizard.visible ? { x: lizard.position.x, z: lizard.position.z } : null; },
     updatePath(from, to, bright) {
       path.visible = !!to; if (!to) return;
@@ -239,9 +287,10 @@ export function buildGarden(scene, chapter) {
     },
     setShadow(pos) { shadow.visible = !!pos; if (pos) shadow.position.set(pos.x, 0.06, pos.z); },
     applyReward(effect) {
-      if (effect === 'lantana-bloom') { const s = makeFlowerStalk(0xff8a3d, 1.5, 1); s.group.position.set(chapter.home.x - 3.5, 0, chapter.home.z + 2.5); scene.add(s.group); }
+      if (effect === 'lantana-bloom') { const s = makeFlowerStalk(0xff8a3d, 1.5, 1); s.group.position.set(chapter.home.x - 3.5, gy(chapter.home.x - 3.5, chapter.home.z + 2.5), chapter.home.z + 2.5); scene.add(s.group); }
       if (effect === 'lilypads') lilypads.visible = true;
-      if (effect === 'egg') { const f = flowers.get('milkweed'); if (f) { egg.position.set(f.data.x + 0.35, f.data.h * 0.45 + 0.1, f.data.z); egg.visible = true; } }
+      if (effect === 'egg') { const f = flowers.get('milkweed'); if (f) { egg.position.set(f.data.x + 0.35, f.data.gy + f.data.h * 0.45 + 0.1, f.data.z); egg.visible = true; } }
+      if (effect === 'kite-feather') feather.visible = true;
       if (effect === 'leaves-swirl') swirl.visible = true;
       if (effect === 'lanterns') { for (const dx of [-1.6, 0, 1.6]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb347 })); l.position.set(chapter.home.x + dx, 2.2 - Math.abs(dx) * 0.25, chapter.home.z); scene.add(l); } }
       if (effect === 'roost') { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 7, 6), lambert(look.trunk)); br.rotation.z = Math.PI / 2; br.position.set(chapter.home.x, 3.6, chapter.home.z - 2.5); scene.add(br); }
@@ -253,6 +302,8 @@ export function buildGarden(scene, chapter) {
       for (const m of leafMeshes) if (m.glow.visible) m.glow.scale.setScalar(1 + 0.15 * Math.sin(t * 6));
       for (const c of clouds) { c.position.x += dt * 0.4; if (c.position.x > 70) c.position.x = -70; }
       if (swirl.visible) swirl.rotation.y += dt * 0.8;
+      for (const th of thermalSparks) { const p = th.pts.geometry.attributes.position; for (let i = 1; i < p.count * 3; i += 3) { p.array[i] += 1.2 * dt; if (p.array[i] > th.base + 5) p.array[i] = th.base; } p.needsUpdate = true; }
+      if (snow && snow.visible) { const p = snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - 1.6 * dt; if (y < 0) y += 12; p.setXYZ(i, p.getX(i) + Math.sin(t + i) * 0.3 * dt, y, p.getZ(i)); } p.needsUpdate = true; }
       if (wind) {
         const p = windLeaves.geometry.attributes.position; const R = chapter.fenceRadius;
         for (let i = 0; i < p.count; i++) {
