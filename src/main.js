@@ -173,8 +173,14 @@ function targetPoint() {
   if (M.isTired(ms)) { const id = nearestOpenFlowerId(); p = id ? flowerPoint(id) : garden.homePos; }
   else { const id = M.currentTargetId(ms, chapter); if (!id) return null; p = id === 'home' ? garden.homePos : flowerPoint(id); }
   if (enc && enc.phase === 'hunting' && enc.hideType === 'climb') return { ...p, y: 3.2 };
+  if (enc && enc.phase !== 'done' && enc.hideType === 'fold') {
+    // hover short of the flower until she has folded up and the mantis has lost her
+    const d = Math.max(distanceXZ(b, p), 0.01), hold = 3.5;
+    return { x: p.x + (b.x - p.x) / d * hold, y: p.y + 1.0, z: p.z + (b.z - p.z) / d * hold };
+  }
   return p;
 }
+function landingBlocked() { return !!(enc && enc.hideType === 'fold' && enc.phase !== 'done'); }
 
 // ---------- events from the mission machine
 function handleEvents(events) {
@@ -332,7 +338,7 @@ function simulate(dt) {
   ms = M.drainTank(ms, dt, chapter);
   ui.setTank(ms.tank);
 
-  if (time > noLandUntil) {
+  if (time > noLandUntil && !landingBlocked()) {
     for (const [id, st] of garden.flowers) {
       if (st.data.open === false) continue;
       if (distanceXZ(b, st.data) < 1.3 && Math.abs(b.y - st.data.h) < 1.6) { startLanding('flower', id, st.data.pos); return; }

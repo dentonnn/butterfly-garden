@@ -1,6 +1,6 @@
 # Butterfly Garden
 
-A gentle 3D butterfly flight game for small pilots. Chapter one: a spring afternoon.
+A gentle 3D butterfly flight game for small pilots. Three chapters: Spring, Autumn, Winter (Summer, the caterpillar chapter, comes later).
 
 ## Run
 
@@ -14,6 +14,22 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 - SPACE folds wings and holds still. Use it on a glowing leaf when a bird comes.
 - Follow the dotted path to the lit flower. Drink from three flowers, fly home.
 - "Helper wings" on the title screen sets how much the butterfly flies itself.
+- ESC (or the ⏸ button) pauses: helper wings, sound volume and mute, next music track, chapter select, restart chapter.
+- Chapters: `?chapter=spring|autumn|winter` in the URL, or the chapter buttons on the title and pause screens. Progress is saved per chapter.
+
+## Chapters
+
+| Chapter | New rules |
+|---|---|
+| Spring | the basics: three flowers, home, webs, rain, one gentle bird |
+| Autumn | wind pushes her sideways; some missions end at sunset (restart at dawn, nothing lost); dragonfly hunts over the pond; a mantis sits on a flower (fold up with SPACE); the last mission flies out through the hedge to a far meadow |
+| Winter | fill the pantry with five deliveries; nectar drains twice as fast; most flowers are closed (follow the beam); sparrow (short hide window) and a lizard in the grass (fly UP) |
+
+Being caught in autumn and winter sends her back to the start of that flight minus a third of the tank. Every new predator gets one free pass before it can touch her.
+
+## Music
+
+Six generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
 
 ## Test
 
@@ -21,14 +37,15 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 
 The simulation modules (`src/flight.js`, `src/missions.js`, `src/hazards.js`) are pure and unit-tested.
 Rendering, sound and UI are checked by playing. In the browser console, `__bg()` returns the live game
-state and `__bgJump(n)` skips to mission `n` (0-based) for play-testing.
+state, `__bgJump(n)` skips to mission `n` (0-based), `__bgTeleport(x, y, z)`, `__bgTank(v)` and `__bgSunset(seconds)` set up situations for play-testing.
 
 ## Add a chapter
 
-Copy `src/chapters/spring.js`, change flowers, missions and hazards, and import it in `src/main.js`.
-Positions are metres from the centre of the garden; colours are hex numbers.
+Copy `src/chapters/spring.js`, change flowers, missions and hazards, and add it to `src/chapters/index.js`.
+Positions are metres from the centre of the garden; colours are hex numbers. `tests/chapters.test.js` validates every chapter.
 
 ## Design
 
-- Spec: `docs/superpowers/specs/2026-09-05-butterfly-garden-design.md`
-- Plan: `docs/superpowers/plans/2026-09-05-butterfly-garden-spring.md`
+- Spring spec: `docs/superpowers/specs/2026-09-05-butterfly-garden-design.md`
+- Batch 2 spec (pause, chapters, autumn, winter, music): `docs/superpowers/specs/2026-09-05-autumn-winter-pause-music-design.md`
+- Plans: `docs/superpowers/plans/`
