@@ -10,10 +10,15 @@ import { createAudio } from './audio.js';
 import { buildGarden } from './garden.js';
 import { makeButterfly, makeBird, makeDragonfly, makeKite } from './butterfly.js';
 import { createUI } from './ui.js';
+import { generateLayout } from './layout.js';
+import { createVoice } from './voice.js';
 
 // ---------- chapter and settings
-const chapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
-const SAVE_KEY = `butterfly-garden.${chapter.id}`;
+const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
+const SAVE_KEY = `butterfly-garden.${baseChapter.id}`;
+function savedSeed() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && !s.done && s.seed ? s.seed : null; } catch { return null; } }
+const seed = savedSeed() ?? ((Date.now() % 1000000) + 1);
+const chapter = generateLayout(baseChapter, seed);
 const SETTINGS_KEY = 'butterfly-garden.settings';
 const HIDE_FACT = 'Folded wings show the brown underside, so the bird thinks she is a leaf.';
 const HIDE_FACTS = { fold: 'She folded up like a leaf and the mantis lost sight of her.', climb: 'Lizards cannot jump. Up high she is safe.', leaf: HIDE_FACT };
@@ -28,7 +33,7 @@ const HZ = chapter.hazards.map(h => {
 });
 const hollowById = (id) => HZ.find(h => h.type === 'hollow' && h.id === id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false }; } }
+function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, narration: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false, narration: true }; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
 const settings = loadSettings();
 let helperK = settings.helper;
@@ -48,6 +53,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 const garden = buildGarden(scene, chapter);
 const audio = createAudio();
+const voice = createVoice({ enabled: settings.narration !== false, onDuck: (on) => audio.setDuck(on) });
+const L = (id, opts) => voice.say(id, opts);
 const hero = makeButterfly({ colour: 0xf28c28, edge: 0x2b1d0e }); scene.add(hero.group);
 const FRIEND_COLOURS = [0xff7bc1, 0x8ecae6, 0xffd166, 0xb5e48c, 0xf4a261];
 const friends = []; let friendCount = 0;
@@ -61,7 +68,7 @@ const allGifts = chapter.flowers.map(f => f.gift);
 let b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
 let prevB = b;
 let weather = createWeather(chapter.weather, (Date.now() % 100000) + 1);
-let chase = null, chaseHandled = false, chaseHoleSide = 'in', lastGust = 0, lastThermal = -99, wheelBias = 0;
+let chase = null, chaseHandled = false, chaseHoleSide = 'in', lastGust = 0, lastThermal = -99, wheelBias = 0, onLeafSaid = false, tiredSaid = false, sunsetSaid = false;
 let ms = M.createMissionState();
 let paused = true, menuOpen = false;
 let cardStage = 'mission';       // 'reward' | 'mission'
@@ -118,14 +125,17 @@ const ui = createUI({
   onRestart: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onPause: () => togglePause(true),
   onResume: () => togglePause(false),
-  onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); showMissionCard(); },
+  onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
+  onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
+  onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); },
   onNewGame: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onFly: () => {
     if (cardStage === 'reward') {
-      if (ms.phase === 'chapter-done') { ui.hideCard(); const i = CHAPTERS.findIndex(c => c.id === chapter.id); const next = CHAPTERS[(i + 1) % CHAPTERS.length]; ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); return; }
+      if (ms.phase === 'chapter-done') { ui.hideCard(); const i = CHAPTERS.findIndex(c => c.id === chapter.id); const next = CHAPTERS[(i + 1) % CHAPTERS.length]; ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); L(`end:${chapter.id}`, { interrupt: true }); return; }
       showMissionCard(); return;
     }
     ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; setupMission(); audio.sfx('takeoff');
+    const first = M.currentTargetId(ms, chapter); if (first && first !== 'home') L(`goto:${chapter.id}:${first}`); if (ms.missionIndex === 0 && !ms.gifts.length) L('boost');
   },
 });
 function togglePause(open) {
@@ -137,6 +147,7 @@ function togglePause(open) {
 function showMissionCard() {
   cardStage = 'mission'; paused = true;
   const m = missionNow(); ui.showCard(m.card, 'Fly!'); refreshTarget();
+  L(`card:${chapter.id}:${ms.missionIndex}`);
   const tr = getTrack(chapter.tracks[ms.missionIndex % chapter.tracks.length]); audio.setTrack(tr); ui.setTrackName(tr.name);
 }
 function refreshTarget() {
@@ -156,13 +167,13 @@ function setupMission() {
   garden.setOpen(m.open ?? null);
   weather = setBaseWind(weather, m.wind ? { heading: m.wind.heading, strength: m.wind.strength } : null);
   windVec = windVector(weather); garden.setWind(windVec);
-  sunsetTotal = m.sunset ? m.sunset + (ms.gifts.includes('nightsight') ? 20 : 0) : null; sunsetLeft = sunsetTotal;
+  sunsetTotal = m.sunset ? m.sunset + (ms.gifts.includes('nightsight') ? 20 : 0) : null; sunsetLeft = sunsetTotal; sunsetSaid = false; tiredSaid = false;
   ui.setSunset(sunsetLeft); garden.setDusk(0);
   refreshTarget();
 }
 
 // ---------- save / load
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries, layers: ms.layers, pantry: ms.pantry, done: ms.phase === 'chapter-done', rewards: appliedRewards })); } catch {} }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries, layers: ms.layers, pantry: ms.pantry, done: ms.phase === 'chapter-done', rewards: appliedRewards })); } catch {} }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.done) return false;
@@ -215,15 +226,15 @@ function handleEvents(events) {
   for (const e of events) {
     switch (e.type) {
       case 'drink': audio.sfx('drink'); break;
-      case 'wrong-flower': say('Yum', 'A sip! But this is not the flower we need. Follow the light.'); break;
-      case 'closed-flower': say('Asleep', 'This flower is closed for the winter. Find one with a light beam.'); break;
-      case 'gift': audio.sfx('gift'); say(`Gift: ${e.gift.name}`, e.gift.desc, 6000); ui.setGifts(ms.gifts, allGifts); break;
-      case 'fact': say(e.title, e.text, 5000); break;
+      case 'wrong-flower': say('Yum', 'A sip! But this is not the flower we need. Follow the light.'); L('wrong'); break;
+      case 'closed-flower': say('Asleep', 'This flower is closed for the winter. Find one with a light beam.'); L('closed'); break;
+      case 'gift': audio.sfx('gift'); say(`Gift: ${e.gift.name}`, e.gift.desc, 6000); ui.setGifts(ms.gifts, allGifts); L(`gift:${e.gift.id}`); break;
+      case 'fact': say(e.title, e.text, 5000); L(`fact:${chapter.id}:${e.flowerId ?? ''}`); break;
       case 'music': audio.unlock(e.layer); break;
-      case 'tank-full': say('Tank full!', 'Time to fly home.'); break;
-      case 'target': refreshTarget(); break;
-      case 'pantry': garden.setPantry(e.value); ui.setPantry(e.value, e.total); break;
-      case 'reward': applyReward(e.reward.effect); audio.sfx('fanfare'); break;
+      case 'tank-full': say('Tank full!', 'Time to fly home.'); L('home'); break;
+      case 'target': refreshTarget(); if (e.id && e.id !== 'home') L(`goto:${chapter.id}:${e.id}`); break;
+      case 'pantry': garden.setPantry(e.value); ui.setPantry(e.value, e.total); L('pantry'); break;
+      case 'reward': applyReward(e.reward.effect); audio.sfx('fanfare'); L(`reward:${chapter.id}:${ms.missionIndex - (ms.phase === 'chapter-done' ? 0 : 1)}`, { interrupt: true }); break;
       case 'card': pendingCard = e.text; break;
       case 'mission-complete': save(); break;
       case 'chapter-done': save(); break;
@@ -252,14 +263,14 @@ function nightFall() {
   ms = M.restartMission(ms); clearEncounter();
   b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
   sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); trap = null; clearChase(); weather = setBaseWind(weather, null);
-  cardStage = 'reward'; paused = true; ui.showBanner(null); ui.showCard('The night turned cold. Let\'s try again in the morning.', 'Morning');
+  cardStage = 'reward'; paused = true; ui.showBanner(null); ui.showCard('The night turned cold. Let\'s try again in the morning.', 'Morning'); L('night', { interrupt: true });
 }
 
 // ---------- predator encounter
 function clearChase() { chase = null; kite.group.visible = false; garden.setHollowGlow(null); }
 function resolveChase(result) {
-  if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
-  else { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); }
+  if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); L('escaped', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
+  else { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); L('caught', { interrupt: true }); }
 }
 function stepChaseFrame(dt) {
   const holeId = chase.holes[chase.holeIndex];
@@ -286,7 +297,7 @@ function maybeStartEncounter() {
       ms = M.markPredatorFired(ms, i);
       chase = createChase({ holes: p.holes, kiteSpeed: p.kiteSpeed ?? 5.4 }); chaseHandled = false; chaseHoleSide = 'in';
       kite.group.visible = true; kite.group.position.set(b.x - 10, b.y + 8, b.z - 6);
-      audio.setTrack(getTrack('migration')); ui.setTrackName('Migration'); audio.setDanger(true); audio.sfx('whoosh');
+      audio.setTrack(getTrack('migration')); ui.setTrackName('Migration'); audio.setDanger(true); audio.sfx('whoosh'); L('kite', { interrupt: true });
       garden.setHollowGlow(p.holes[0]);
       return;
     }
@@ -301,6 +312,7 @@ function maybeStartEncounter() {
     encHandled = false;
     if (hideType === 'leaf') { encLeaf = nearestLeaf(b, chapter.leaves); garden.setLeafGlow(encLeaf); } else encLeaf = null;
     audio.setDanger(true);
+    L(p.type === 'mantis' ? 'mantis' : p.type === 'lizard' ? 'lizard' : 'bird', { interrupt: true }); onLeafSaid = false;
     if (p.type === 'bulbul' || p.type === 'sparrow') { bird.setKind(p.type); bird.group.visible = true; birdPrev.set(b.x - 14, b.y + 8, b.z + 6); }
     if (p.type === 'dragonfly') birdPrev.set(dragonfly.group.position.x, dragonfly.group.position.y, dragonfly.group.position.z);
     return;
@@ -316,9 +328,9 @@ function applyPredatorCost() {
 }
 function resolveEncounter(result) {
   const ht = enc.hideType;
-  if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); ui.setDiscoveries(ms.discoveries); }
-  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Next time, fold up quickly!' : encType === 'lizard' ? 'The lizard snapped at you. Next time, fly up high!' : 'The bird bumped you and spilled some nectar. Next time, hide on the leaf!', 5000); }
-  else { audio.sfx('pass'); say('Phew', ht === 'fold' ? 'The mantis missed. Next time, press SPACE to fold up.' : ht === 'climb' ? 'The lizard missed. Next time, fly up above the grass.' : 'It flew right past. Next time, hide on the glowing leaf.', 5000); }
+  if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); L('hidden', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); ui.setDiscoveries(ms.discoveries); }
+  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); L('oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Next time, fold up quickly!' : encType === 'lizard' ? 'The lizard snapped at you. Next time, fly up high!' : 'The bird bumped you and spilled some nectar. Next time, hide on the leaf!', 5000); }
+  else { audio.sfx('pass'); L('phew', { interrupt: true }); say('Phew', ht === 'fold' ? 'The mantis missed. Next time, press SPACE to fold up.' : ht === 'climb' ? 'The lizard missed. Next time, fly up above the grass.' : 'It flew right past. Next time, hide on the glowing leaf.', 5000); }
   if (encType === 'mantis') garden.placeMantis(null);
   if (encType === 'lizard') garden.placeLizard(null);
 }
@@ -342,7 +354,7 @@ function updateBanner() {
     kind = 'encounter';
     if (enc.hideType === 'fold') text = 'A mantis! Press SPACE to fold up';
     else if (enc.hideType === 'climb') text = 'A lizard! Fly UP, above the grass';
-    else text = onLeaf({ ...b, y: b.y - gy(b.x, b.z) }, encLeaf) ? 'On the leaf! Hold SPACE to hide' : 'A bird! Fly to the glowing leaf';
+    else { const on = onLeaf({ ...b, y: b.y - gy(b.x, b.z) }, encLeaf); text = on ? 'On the leaf! Hold SPACE to hide' : 'A bird! Fly to the glowing leaf'; if (on && !onLeafSaid) { onLeafSaid = true; L('onleaf'); } }
     ui.setBannerProgress(enc.progress);
   }
   else if (enc && enc.phase === 'announce') { kind = 'encounter'; text = 'A shadow…'; ui.setBannerProgress(0); }
@@ -359,34 +371,35 @@ function simulate(dt) {
   if (tumble > 0) tumble = Math.max(0, tumble - dt / 0.9);
   if (sunsetLeft != null) {
     sunsetLeft -= dt; ui.setSunset(sunsetLeft); garden.setDusk(1 - Math.max(0, sunsetLeft) / sunsetTotal);
+    if (sunsetLeft < 30 && !sunsetSaid) { sunsetSaid = true; L('sunset30'); }
     if (sunsetLeft <= 0) { nightFall(); return; }
   }
   // --- weather
   const gustBefore = weather.gust;
   weather = stepWeather(weather, chapter.weather, dt);
   windVec = windVector(weather); garden.setWind(weather.strength > 0.3 ? windVec : null);
-  if (weather.gust > 0 && gustBefore === 0 && time - lastGust > 6) { lastGust = time; audio.sfx('gust'); say('Whoosh!', 'A gust of wind. Hold your course.', 2500); }
+  if (weather.gust > 0 && gustBefore === 0 && time - lastGust > 6) { lastGust = time; audio.sfx('gust'); say('Whoosh!', 'A gust of wind. Hold your course.', 2500); L('gust'); }
   garden.setShower(weather.shower ? { x: weather.shower.x, z: weather.shower.z } : null);
   if (chapter.weather?.snow) garden.setSnow(true);
   const hz = checkHazards(b, HZ);
 
   if (trap) {
     trap = wiggle(trap, input.turn);
-    if (isFree(trap)) { trap = null; webCooldownUntil = time + 3; const f = forward(b.heading); b = { ...b, x: b.x + f.x * 1.8, z: b.z + f.z * 1.8 }; audio.sfx('takeoff'); }
+    if (isFree(trap)) { trap = null; webCooldownUntil = time + 3; const f = forward(b.heading); b = { ...b, x: b.x + f.x * 1.8, z: b.z + f.z * 1.8 }; audio.sfx('takeoff'); L('free'); }
     return;
   }
-  if (hz.web && time > webCooldownUntil) { trap = createWebTrap(); audio.sfx('web'); return; }
+  if (hz.web && time > webCooldownUntil) { trap = createWebTrap(); audio.sfx('web'); L('web', { interrupt: true }); return; }
 
   const raining = hz.rain || inShower(weather, b);
   const cold = raining || inShade(b, chapter.trees);
   let mul = 1;
-  if (cold) { mul = 0.6; if (time - lastShiver > 8) { lastShiver = time; audio.sfx('shiver'); say('Brrr', raining ? 'Rain! Butterflies need sunshine to fly.' : 'Shade is chilly. Butterflies need sunshine to fly.'); } }
+  if (cold) { mul = 0.6; if (time - lastShiver > 8) { lastShiver = time; audio.sfx('shiver'); say('Brrr', raining ? 'Rain! Butterflies need sunshine to fly.' : 'Shade is chilly. Butterflies need sunshine to fly.'); L(raining ? 'rain' : 'shade'); } }
   else if (ms.gifts.includes('sunwings') || ms.gifts.includes('sunseeker')) mul = 1.25;
   if (ms.gifts.includes('quick')) mul *= 1.15;
   if (chapter.weather?.snow) mul *= chapter.weather.snow.slow;
   b.speedMul = mul; b.tired = M.isTired(ms);
   const lift = cold ? 0 : thermalLift(chapter.weather, b);
-  if (lift > 0 && time - lastThermal > 20) { lastThermal = time; say('Warm air!', 'A thermal lifts her for free. Butterflies ride rising warm air.', 4000); }
+  if (lift > 0 && time - lastThermal > 20) { lastThermal = time; say('Warm air!', 'A thermal lifts her for free. Butterflies ride rising warm air.', 4000); L('thermal'); }
 
   const target = targetPoint();
   const assisted = (enc && enc.phase === 'hunting') || M.isTired(ms) || (chase && chase.phase === 'chasing');
@@ -407,6 +420,7 @@ function simulate(dt) {
 
   ms = M.drainTank(ms, dt * (0.6 + 0.4 * b.mul * b.mul), chapter);
   ui.setTank(ms.tank);
+  if (M.isTired(ms) && !tiredSaid) { tiredSaid = true; L('tired'); } else if (!M.isTired(ms) && tiredSaid && ms.tank > 0.2) tiredSaid = false;
 
   if (time > noLandUntil && !landingBlocked()) {
     for (const [id, st] of garden.flowers) {
@@ -493,7 +507,7 @@ ui.showTitle({ canContinue });
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.
-window.__bg = () => ({ b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
+window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };
