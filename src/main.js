@@ -127,14 +127,14 @@ const ui = createUI({
   onResume: () => togglePause(false),
   onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
   onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
-  onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); },
+  onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); },
   onNewGame: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onFly: () => {
     if (cardStage === 'reward') {
       if (ms.phase === 'chapter-done') { ui.hideCard(); const i = CHAPTERS.findIndex(c => c.id === chapter.id); const next = CHAPTERS[(i + 1) % CHAPTERS.length]; ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); L(`end:${chapter.id}`, { interrupt: true }); return; }
       showMissionCard(); return;
     }
-    ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; setupMission(); audio.sfx('takeoff');
+    ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; setupMission(); audio.sfx('takeoff'); save();
     const first = M.currentTargetId(ms, chapter); if (first && first !== 'home') L(`goto:${chapter.id}:${first}`); if (ms.missionIndex === 0 && !ms.gifts.length) L('boost');
   },
 });
