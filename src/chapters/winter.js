@@ -64,7 +64,7 @@ export const winter = {
       flowers: ['camellia', 'aloe', 'bauhinia'], predators: [{ type: 'sparrow', mode: 'hunt', leg: 1 }, { type: 'sparrow', mode: 'hunt', leg: 2 }],
       reward: { effect: 'pantry', card: 'The pantry is nearly full. One more brave flight.' } },
     { card: 'The kite is back, and faster. Two hollow trees stand between us and home.',
-      flowers: ['aloe', 'camellia', 'ivy'], predators: [{ type: 'kite', mode: 'chase', leg: 2, holes: ['hollow-a', 'hollow-b'], kiteSpeed: 5.0 }],
+      flowers: ['aloe', 'camellia', 'ivy'], predators: [{ type: 'kite', mode: 'chase', leg: 2, holes: ['hollow-a', 'hollow-b'], kiteSpeed: 5.8 }],
       reward: { effect: 'pantry', card: 'We made it. The first spring bud is opening.' } },
   ],
 };

@@ -284,7 +284,7 @@ function maybeStartEncounter() {
     if (p.type === 'kite') {
       if (chase || d < 8 || time - flightStart < 3) continue;
       ms = M.markPredatorFired(ms, i);
-      chase = createChase({ holes: p.holes, kiteSpeed: p.kiteSpeed ?? 4.6 }); chaseHandled = false; chaseHoleSide = 'in';
+      chase = createChase({ holes: p.holes, kiteSpeed: p.kiteSpeed ?? 5.4 }); chaseHandled = false; chaseHoleSide = 'in';
       kite.group.visible = true; kite.group.position.set(b.x - 10, b.y + 8, b.z - 6);
       audio.setTrack(getTrack('migration')); ui.setTrackName('Migration'); audio.setDanger(true); audio.sfx('whoosh');
       garden.setHollowGlow(p.holes[0]);

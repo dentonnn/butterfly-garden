@@ -56,7 +56,7 @@ export function crossedHole(prev, b, h) {
 
 // ---------- the kite chase: a scripted boss escaped by flying through hollow trees
 export const CHASE_ANNOUNCE = 2.0, CHASE_RESOLVE = 3.0;
-export function createChase({ gap = 12, kiteSpeed = 4.6, holes = [] } = {}) {
+export function createChase({ gap = 12, kiteSpeed = 5.4, holes = [] } = {}) {
   return { phase: 'announce', t: 0, gap, kiteSpeed, holes, holeIndex: 0, result: null };
 }
 export function stepChase(c, dt, { butterflySpeed = 0, passedHole = null } = {}) {
@@ -64,7 +64,7 @@ export function stepChase(c, dt, { butterflySpeed = 0, passedHole = null } = {})
   const t = c.t + dt;
   if (c.phase === 'announce') return t >= CHASE_ANNOUNCE ? { ...c, phase: 'chasing', t: 0 } : { ...c, t };
   if (c.phase === 'chasing') {
-    let gap = c.gap - (c.kiteSpeed - butterflySpeed) * dt, holeIndex = c.holeIndex;
+    let gap = Math.min(20, c.gap - (c.kiteSpeed - butterflySpeed) * dt), holeIndex = c.holeIndex;
     if (passedHole && passedHole === c.holes[holeIndex]) { holeIndex++; gap += 4; if (holeIndex >= c.holes.length) return { ...c, phase: 'resolved', result: 'escaped', t: 0, gap, holeIndex }; }
     if (gap <= 0.6) return { ...c, phase: 'resolved', result: 'caught', t: 0, gap: 0.6, holeIndex };
     return { ...c, t, gap, holeIndex };

@@ -221,7 +221,7 @@ export function buildGarden(scene, chapter) {
   const LN = 300, lpos = new Float32Array(LN * 3);
   for (let i = 0; i < LN; i++) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * chapter.fenceRadius; lpos[i * 3] = Math.cos(a) * r; lpos[i * 3 + 1] = 0.5 + Math.random() * 5; lpos[i * 3 + 2] = Math.sin(a) * r; }
   const leafGeo = new THREE.BufferGeometry(); leafGeo.setAttribute('position', new THREE.BufferAttribute(lpos, 3));
-  const windLeaves = new THREE.Points(leafGeo, new THREE.PointsMaterial({ color: 0xd9772e, size: 0.3 })); windLeaves.visible = false; scene.add(windLeaves);
+  const windLeaves = new THREE.Points(leafGeo, new THREE.PointsMaterial({ color: look.bare ? 0xdfe8f0 : look.groundLeaves ? 0xd9772e : 0x9ad37a, size: look.bare ? 0.18 : 0.3 })); windLeaves.visible = false; scene.add(windLeaves);
   let wind = null;
 
   const flowers = new Map();

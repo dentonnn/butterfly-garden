@@ -128,7 +128,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
     setWind(w, heading) {
       if (w == null || w < 0.3) { windEl.innerHTML = ''; return; }
       const deg = Math.round(-(heading ?? 0) * 180 / Math.PI);
-      windEl.innerHTML = `🍃 <span class="arrow" style="transform: rotate(${deg}deg)">⬆</span> ${w >= 2 ? 'strong' : w >= 1.2 ? 'medium' : 'light'}`;
+      windEl.innerHTML = `🍃 <span class="arrow" style="transform: rotate(${deg - 90}deg)">➤</span> ${w >= 2 ? 'strong' : w >= 1.2 ? 'medium' : 'light'}`;
     },
     setSpeed(mul) {
       const n = mul >= 1.6 ? 6 : mul >= 1.3 ? 5 : mul >= 1.1 ? 4 : mul >= 0.85 ? 3 : mul >= 0.65 ? 2 : 1;
