@@ -1,0 +1,76 @@
+// Hazard geometry checks and the predator encounter timer. Pure: no DOM, no Three.js.
+
+export const WEB_WIGGLES_TO_ESCAPE = 4;
+export const ANNOUNCE_TIME = 1.5;   // seconds of shadow + music drop before the bird hunts
+export const RESOLVE_TIME = 2.5;    // seconds the outcome animation plays
+
+function branchEnds(h) {
+  const dx = Math.sin(h.rot) * h.len / 2, dz = Math.cos(h.rot) * h.len / 2;
+  return [{ x: h.x - dx, y: h.y, z: h.z - dz }, { x: h.x + dx, y: h.y, z: h.z + dz }];
+}
+function closestOnSegment(p, a, b) {
+  const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz)));
+  return { x: a.x + abx * t, y: a.y + aby * t, z: a.z + abz * t };
+}
+
+export function checkHazards(b, hazards) {
+  let web = null, branch = null, rain = false;
+  for (const h of hazards) {
+    if (h.type === 'web') {
+      if (Math.hypot(b.x - h.x, b.y - h.y, b.z - h.z) < h.r) web = h;
+    } else if (h.type === 'branch') {
+      const [a, c] = branchEnds(h);
+      const q = closestOnSegment(b, a, c);
+      if (Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z) < h.r + 0.3) branch = h;
+    } else if (h.type === 'rain') {
+      if (Math.hypot(b.x - h.x, b.z - h.z) < h.r) rain = true;
+    }
+  }
+  return { web, branch, rain };
+}
+
+export function branchPushOut(b, h) {
+  const [a, c] = branchEnds(h);
+  const q = closestOnSegment(b, a, c);
+  let nx = b.x - q.x, ny = b.y - q.y, nz = b.z - q.z;
+  let n = Math.hypot(nx, ny, nz);
+  if (n < 1e-6) { nx = 0; ny = 1; nz = 0; n = 1; }
+  const d = h.r + 0.5;
+  return { x: q.x + nx / n * d, y: q.y + ny / n * d, z: q.z + nz / n * d };
+}
+
+export function inShade(b, trees) {
+  return trees.some(t => Math.hypot(b.x - t.x, b.z - t.z) < t.h * 0.55 && b.y < t.h * 0.9);
+}
+
+export function nearestLeaf(b, leaves) {
+  let best = null, bd = Infinity;
+  for (const l of leaves) { const d = Math.hypot(b.x - l.x, b.z - l.z); if (d < bd) { bd = d; best = l; } }
+  return best;
+}
+export function onLeaf(b, leaf) { return !!leaf && Math.hypot(b.x - leaf.x, b.z - leaf.z) < 1.6 && b.y < 2.2; }
+
+export function createWebTrap() { return { wiggles: 0, lastDir: 0 }; }
+export function wiggle(trap, turn) {
+  const dir = Math.sign(turn);
+  if (dir === 0 || dir === trap.lastDir) return trap;
+  return { wiggles: trap.wiggles + 1, lastDir: dir };
+}
+export function isFree(trap) { return trap.wiggles >= WEB_WIGGLES_TO_ESCAPE; }
+
+export function createEncounter({ mode = 'pass', hideWindow = 4, hesitation = 0 } = {}) {
+  return { mode, phase: 'announce', t: 0, window: hideWindow + hesitation, result: null, progress: 0 };
+}
+export function stepEncounter(enc, dt, { onLeaf = false, folded = false } = {}) {
+  if (enc.phase === 'done') return enc;
+  const t = enc.t + dt;
+  if (enc.phase === 'announce') return t >= ANNOUNCE_TIME ? { ...enc, phase: 'hunting', t: 0, progress: 0 } : { ...enc, t };
+  if (enc.phase === 'hunting') {
+    if (onLeaf && folded) return { ...enc, phase: 'resolved', result: 'hidden', t: 0, progress: 1 };
+    if (t >= enc.window) return { ...enc, phase: 'resolved', result: enc.mode === 'swoop' ? 'swooped' : 'passed', t: 0, progress: 1 };
+    return { ...enc, t, progress: t / enc.window };
+  }
+  if (enc.phase === 'resolved') return t >= RESOLVE_TIME ? { ...enc, phase: 'done', t } : { ...enc, t };
+  return enc;
+}
