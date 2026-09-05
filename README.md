@@ -36,6 +36,20 @@ Every chapter has live weather: wind that shifts and gusts (the HUD arrow points
 
 Autumn mission 5 and winter mission 6: a black kite chases her and the hide leaf is no use. Fly through the glowing hollow tree (hold SHIFT to stay ahead); the kite cannot follow. Winter has two hollow trees to thread.
 
+## Garden layouts
+
+Every chapter's garden is generated from a seed: flowers, hills, pond, trees, webs, hollow trees and thermals move, while the flowers, missions and story stay. The seed is saved with your progress, so Continue gives you the same garden. New game, Restart chapter, or **Shuffle garden** in the pause menu gives a new one.
+
+## Voice narration
+
+A narrator reads the story cards and tells her where to fly next, plus hints for webs, birds, the mantis, the lizard and the kite. Lines are pre-recorded clips in `voice/` made with the Mac's own voices:
+
+    node tools/build-voice.mjs --list          # which voices are installed (★ = natural sounding)
+    node tools/build-voice.mjs                 # record every line with the best installed voice
+    node tools/build-voice.mjs --voice "Ava (Premium)"
+
+For a natural narrator, download a Premium or Enhanced voice first: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices (Ava, Zoe, or Samantha Enhanced), then re-run the command. Only changed lines are re-recorded. Toggle narration in the pause menu.
+
 ## Music
 
 Six generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
@@ -58,4 +72,5 @@ Positions are metres from the centre of the garden; colours are hex numbers. `te
 - Spring spec: `docs/superpowers/specs/2026-09-05-butterfly-garden-design.md`
 - Batch 2 spec (pause, chapters, autumn, winter, music): `docs/superpowers/specs/2026-09-05-autumn-winter-pause-music-design.md`
 - Batch 3 spec (speed & inertia, weather, terrain, kite): `docs/superpowers/specs/2026-09-05-flight-weather-terrain-kite-design.md`
+- Batch 4 spec (procedural layouts, voice narration): `docs/superpowers/specs/2026-09-05-procedural-layouts-voice-design.md`
 - Plans: `docs/superpowers/plans/`
