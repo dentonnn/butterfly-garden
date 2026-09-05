@@ -88,3 +88,20 @@ test('encounter: eyespots and bad taste extend the window', () => {
   assert.equal(e.phase, 'hunting');
   assert.ok(e.progress > 0.9 && e.progress < 1);
 });
+
+test('hide types: fold anywhere for mantis, climb for lizard, leaf otherwise', () => {
+  let m = createEncounter({ mode: 'hunt', hideType: 'fold' }); m = stepEncounter(m, 2, {});
+  m = stepEncounter(m, 0.1, { folded: true }); assert.equal(m.result, 'hidden');
+  let l = createEncounter({ mode: 'hunt', hideType: 'climb' }); l = stepEncounter(l, 2, {});
+  l = stepEncounter(l, 0.1, { folded: true, onLeaf: true }); assert.equal(l.phase, 'hunting');
+  l = stepEncounter(l, 0.1, { high: true }); assert.equal(l.result, 'hidden');
+  let b = createEncounter({ mode: 'hunt' }); b = stepEncounter(b, 2, {});
+  b = stepEncounter(b, 0.1, { folded: true }); assert.equal(b.phase, 'hunting');
+});
+
+test('swoop is an alias of hunt; announceTime is configurable', () => {
+  let e = createEncounter({ mode: 'swoop', announceTime: 2.5 });
+  assert.equal(e.mode, 'hunt');
+  e = stepEncounter(e, 2, {}); assert.equal(e.phase, 'announce');
+  e = stepEncounter(e, 0.6, {}); assert.equal(e.phase, 'hunting');
+});
