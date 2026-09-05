@@ -58,7 +58,11 @@ export function makeBird() {
     const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.5), lambert(0x4a4a4a)); w.position.x = s * 0.6; pivot.add(w);
     wings.push({ pivot, side: s });
   }
-  return { group, update(t) { const a = 0.6 * Math.sin(t * 2 * Math.PI * 3); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
+  return {
+    group,
+    update(t) { const a = 0.6 * Math.sin(t * 2 * Math.PI * 3); for (const w of wings) w.pivot.rotation.z = -w.side * a; },
+    setKind(k) { const sparrow = k === 'sparrow'; dark.color.setHex(sparrow ? 0x8a6a4a : 0x3a3a3a); head.material.color.setHex(sparrow ? 0x6e5238 : 0x1e1e1e); vent.visible = !sparrow; crest.visible = !sparrow; },
+  };
 }
 
 export function makeDragonfly() {

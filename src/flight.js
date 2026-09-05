@@ -37,7 +37,7 @@ export function createButterfly(o = {}) {
  * Advance the butterfly by dt seconds.
  * input:  { turn: -1..1 (+1 = left: heading increases toward +x, screen-left for the chase camera), climb: -1..1, fold: bool }
  * target: { x, y, z } the magnet pulls toward, or null
- * opts:   { k: magnet gain 1/s (0 = free flight), fence: { x, z, radius } | null }
+ * opts:   { k: magnet gain 1/s (0 = free flight), fence: { x, z, radius } | null, wind: { x, z } m/s | null, windMul: 1 }
  */
 export function step(b, input, target, dt, opts = {}) {
   const k = opts.k ?? 1.0;
@@ -80,6 +80,7 @@ export function step(b, input, target, dt, opts = {}) {
   const f = forward(heading);
   let x = b.x + f.x * speed * dt;
   let z = b.z + f.z * speed * dt;
+  if (opts.wind && !folded) { const wm = opts.windMul ?? 1; x += opts.wind.x * wm * dt; z += opts.wind.z * wm * dt; }
   if (fence) {
     const d = distanceXZ({ x, z }, fence);
     if (d > fence.radius) { x = fence.x + (x - fence.x) * fence.radius / d; z = fence.z + (z - fence.z) * fence.radius / d; }

@@ -59,16 +59,17 @@ export function wiggle(trap, turn) {
 }
 export function isFree(trap) { return trap.wiggles >= WEB_WIGGLES_TO_ESCAPE; }
 
-export function createEncounter({ mode = 'pass', hideWindow = 4, hesitation = 0 } = {}) {
-  return { mode, phase: 'announce', t: 0, window: hideWindow + hesitation, result: null, progress: 0 };
+export function createEncounter({ mode = 'pass', hideWindow = 4, hesitation = 0, hideType = 'leaf', announceTime = ANNOUNCE_TIME } = {}) {
+  return { mode: mode === 'swoop' ? 'hunt' : mode, phase: 'announce', t: 0, window: hideWindow + hesitation, result: null, progress: 0, hideType, announceTime };
 }
-export function stepEncounter(enc, dt, { onLeaf = false, folded = false } = {}) {
+export function stepEncounter(enc, dt, { onLeaf = false, folded = false, high = false } = {}) {
   if (enc.phase === 'done') return enc;
   const t = enc.t + dt;
-  if (enc.phase === 'announce') return t >= ANNOUNCE_TIME ? { ...enc, phase: 'hunting', t: 0, progress: 0 } : { ...enc, t };
+  if (enc.phase === 'announce') return t >= enc.announceTime ? { ...enc, phase: 'hunting', t: 0, progress: 0 } : { ...enc, t };
   if (enc.phase === 'hunting') {
-    if (onLeaf && folded) return { ...enc, phase: 'resolved', result: 'hidden', t: 0, progress: 1 };
-    if (t >= enc.window) return { ...enc, phase: 'resolved', result: enc.mode === 'swoop' ? 'swooped' : 'passed', t: 0, progress: 1 };
+    const hidden = enc.hideType === 'fold' ? folded : enc.hideType === 'climb' ? high : (onLeaf && folded);
+    if (hidden) return { ...enc, phase: 'resolved', result: 'hidden', t: 0, progress: 1 };
+    if (t >= enc.window) return { ...enc, phase: 'resolved', result: enc.mode === 'hunt' ? 'swooped' : 'passed', t: 0, progress: 1 };
     return { ...enc, t, progress: t / enc.window };
   }
   if (enc.phase === 'resolved') return t >= RESOLVE_TIME ? { ...enc, phase: 'done', t } : { ...enc, t };

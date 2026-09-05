@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spring } from '../src/chapters/spring.js';
 import {
   createMissionState, currentTargetId, beginFlight, landOnFlower, arriveHome,
-  drainTank, isTired, startle, markPredatorFired, addDiscovery,
+  drainTank, isTired, startle, markPredatorFired, addDiscovery, restartMission,
   TANK_START, FILL_BASE, FILL_BIGSIP, STARTLE_LOSS, DRAIN_RATE,
 } from '../src/missions.js';
 
@@ -16,11 +16,11 @@ test('chapter data is well formed', () => {
     assert.equal(m.flowers.length, 3);
     for (const id of m.flowers) assert.ok(ids.has(id), `unknown flower ${id}`);
   }
-  assert.equal(spring.missions[0].predator, null);
-  assert.equal(spring.missions[1].predator, null);
-  assert.equal(spring.missions[2].predator, null);
-  assert.equal(spring.missions[3].predator.mode, 'pass');
-  assert.equal(spring.missions[4].predator.mode, 'swoop');
+  assert.equal(spring.missions[0].predators.length, 0);
+  assert.equal(spring.missions[1].predators.length, 0);
+  assert.equal(spring.missions[2].predators.length, 0);
+  assert.equal(spring.missions[3].predators[0].mode, 'pass');
+  assert.equal(spring.missions[4].predators[0].mode, 'hunt');
 });
 
 test('new state starts on mission 0 with a card and half a tank', () => {
@@ -75,7 +75,7 @@ test('arriving home with a full tank rewards, advances the mission, resets the t
   assert.equal(r.events[0].reward.effect, 'friend');
   assert.equal(r.state.missionIndex, 1); assert.equal(r.state.phase, 'card');
   assert.equal(r.state.tank, TANK_START); assert.equal(r.state.targetPos, 0);
-  assert.equal(r.state.predatorFired, false);
+  assert.deepEqual(r.state.firedPredators, []);
 });
 
 test('finishing mission five ends the chapter', () => {
@@ -117,8 +117,61 @@ test('startle loses one third and never goes negative', () => {
 });
 
 test('predator fired flag and discoveries dedupe', () => {
-  let s = markPredatorFired(createMissionState()); assert.equal(s.predatorFired, true);
+  let s = markPredatorFired(createMissionState(), 0); assert.deepEqual(s.firedPredators, [0]);
   s = addDiscovery(s, { kind: 'fact', id: 'hide', title: 'Hiding', text: 'x' });
   s = addDiscovery(s, { kind: 'fact', id: 'hide', title: 'Hiding', text: 'x' });
   assert.equal(s.discoveries.length, 1);
+});
+
+test('legFrom tracks where the current leg started', () => {
+  let s = beginFlight(createMissionState());
+  assert.equal(s.legFrom, 'home');
+  s = landOnFlower(s, spring, 'lantana').state; assert.equal(s.legFrom, 'lantana');
+  s = landOnFlower(s, spring, 'buddleia').state; assert.equal(s.legFrom, 'lantana', 'wrong flower does not move the leg start');
+});
+
+test('drain rate honours chapter override and the fur/glide gifts', () => {
+  const ch = { ...spring, drainRate: 0.024 };
+  let s = beginFlight(createMissionState());
+  s = drainTank(s, 1, ch); assert.ok(Math.abs(s.tank - (TANK_START - 0.024)) < 1e-9);
+  let f = { ...beginFlight(createMissionState()), gifts: ['fur'] };
+  f = drainTank(f, 1, ch); assert.ok(Math.abs(f.tank - (TANK_START - 0.024 * 0.7)) < 1e-9);
+  let g = { ...beginFlight(createMissionState()), gifts: ['glide', 'fur'] };
+  g = drainTank(g, 1, ch); assert.ok(Math.abs(g.tank - (TANK_START - 0.024 * 0.7 * 0.8)) < 1e-9);
+});
+
+test('closed flowers refuse landing', () => {
+  const ch = { ...spring, missions: [{ ...spring.missions[0], open: ['hibiscus'] }] };
+  const s = beginFlight(createMissionState());
+  const r = landOnFlower(s, ch, 'lantana');
+  assert.deepEqual(r.events.map(e => e.type), ['closed-flower']);
+  assert.equal(r.state.tank, TANK_START);
+});
+
+test('pantry goal: deliveries fill the pantry and end the chapter when full', () => {
+  const ch = { ...spring, goal: { type: 'pantry', deliveries: 2 }, missions: spring.missions.slice(0, 3) };
+  let s = createMissionState();
+  s = beginFlight(s); for (const id of ch.missions[0].flowers) s = landOnFlower(s, ch, id).state;
+  let r = arriveHome(s, ch); s = r.state;
+  const p = r.events.find(e => e.type === 'pantry'); assert.equal(p.value, 1); assert.equal(p.total, 2);
+  assert.equal(r.events.at(-1).type, 'mission-complete');
+  s = beginFlight(s); for (const id of ch.missions[1].flowers) s = landOnFlower(s, ch, id).state;
+  r = arriveHome(s, ch);
+  assert.equal(r.events.at(-1).type, 'chapter-done'); assert.equal(r.state.pantry, 2);
+});
+
+test('store gift counts a delivery double', () => {
+  const ch = { ...spring, goal: { type: 'pantry', deliveries: 5 } };
+  let s = { ...beginFlight(createMissionState()), gifts: ['store'] };
+  for (const id of ch.missions[0].flowers) s = landOnFlower(s, ch, id).state;
+  const r = arriveHome(s, ch); assert.equal(r.state.pantry, 2);
+});
+
+test('restartMission keeps the mission, resets flight state', () => {
+  let s = beginFlight({ ...createMissionState(), missionIndex: 2 });
+  s = landOnFlower(s, spring, 'ixora').state; s = markPredatorFired(s, 0);
+  const r = restartMission(s);
+  assert.equal(r.missionIndex, 2); assert.equal(r.targetPos, 0); assert.equal(r.tank, TANK_START);
+  assert.equal(r.phase, 'card'); assert.equal(r.legFrom, 'home'); assert.deepEqual(r.firedPredators, []);
+  assert.deepEqual(r.gifts, s.gifts, 'gifts survive');
 });

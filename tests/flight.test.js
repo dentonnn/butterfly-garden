@@ -92,3 +92,19 @@ test('speedMul scales forward speed', () => {
   fast = run(fast, 60, NONE, null, {});
   assert.ok(Math.abs(fast.z / slow.z - 1.25) < 0.01);
 });
+
+test('wind drifts the butterfly sideways, halved by windMul, not while folded', () => {
+  const wind = { x: 2, z: 0 };
+  const a = run(createButterfly({}), 60, NONE, null, { wind });
+  assert.ok(Math.abs(a.x - 2) < 0.05, `drifted ${a.x}, expected ~2 m in 1 s`);
+  const h = run(createButterfly({}), 60, NONE, null, { wind, windMul: 0.5 });
+  assert.ok(Math.abs(h.x - 1) < 0.05, `halved drift ${h.x}`);
+  const f = run(createButterfly({}), 60, { turn: 0, climb: 0, fold: true }, null, { wind });
+  assert.equal(f.x, 0);
+});
+
+test('wind cannot push her through the fence', () => {
+  const fence = { x: 0, z: 0, radius: 10 };
+  const b = run(createButterfly({ x: 9, heading: 0 }), 300, NONE, null, { wind: { x: 5, z: 0 }, fence });
+  assert.ok(distanceXZ(b, fence) <= fence.radius + 1e-6);
+});

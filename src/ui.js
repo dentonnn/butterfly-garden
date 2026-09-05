@@ -1,22 +1,31 @@
-// DOM overlay: title, HUD, story cards, toasts, banners, discoveries. No game logic here.
+// DOM overlay: title, HUD, story cards, toasts, banners, discoveries, pause menu. No game logic here.
 
-const GIFT_ICON = { sunwings: '☀️', bigsip: '🍯', scent: '🌸', badtaste: '🤢', eyespots: '👁️' };
+const GIFT_ICON = { sunwings: '☀️', bigsip: '🍯', scent: '🌸', badtaste: '🤢', eyespots: '👁️',
+  steady: '🪶', nightsight: '🌙', glide: '🪂', compass: '🧭', brave: '💪', flock: '🦋', traveller: '🏅',
+  fur: '🧥', sunseeker: '🌞', quick: '⚡', store: '🏺', sharp: '🔭' };
 
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+const describeHelper = (v) => v < 0.3 ? 'free flight' : v < 1 ? 'a little' : v < 1.8 ? 'lots' : 'nearly flies itself';
 
-export function createUI({ onStart, onNewGame, onFly, onHelper }) {
+export function createUI({ chapter, chapters = [], settings = { helper: 1.2, volume: 0.7, muted: false },
+  onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume }) {
   const root = document.getElementById('overlay');
 
+  // ---------- HUD
   const hud = el('div', 'hud'); hud.hidden = true;
   const tank = el('div', 'tank'); tank.appendChild(el('div')); hud.appendChild(tank);
   const label = el('div', 'label'); hud.appendChild(label);
   const gifts = el('div', 'gifts'); hud.appendChild(gifts);
+  const hudx = el('div', 'hudx'); const sunEl = el('span'); const windEl = el('span'); const pantryEl = el('div', 'pantry'); hudx.append(sunEl, windEl, pantryEl); hud.appendChild(hudx);
   root.appendChild(hud);
 
   const topright = el('div', 'topright'); topright.hidden = true;
   const discBtn = el('button', null, 'Discoveries'); topright.appendChild(discBtn);
+  const pauseBtn = el('button', 'pause-btn', '⏸'); pauseBtn.title = 'Pause (Esc)'; topright.appendChild(pauseBtn);
   root.appendChild(topright);
+  pauseBtn.onclick = () => onPause();
 
+  // ---------- discoveries
   const disc = el('div', 'disc'); disc.hidden = true;
   const discClose = el('button', 'close', 'Close'); disc.appendChild(discClose);
   disc.appendChild(el('h2', null, 'Discoveries'));
@@ -24,22 +33,47 @@ export function createUI({ onStart, onNewGame, onFly, onHelper }) {
   root.appendChild(disc);
   discBtn.onclick = () => { disc.hidden = false; }; discClose.onclick = () => { disc.hidden = true; };
 
+  // ---------- title
   const title = el('div', 'card');
-  title.innerHTML = `<h1>🦋 Butterfly Garden</h1><p>A spring afternoon</p>`;
+  title.innerHTML = `<h1>🦋 ${chapter.title ?? 'Butterfly Garden'}</h1><p>${chapter.subtitle ?? ''}</p>`;
   const trow = el('div', 'row'); title.appendChild(trow);
   const startBtn = el('button', 'big', 'Start'); trow.appendChild(startBtn);
   const newBtn = el('button', null, 'New game'); newBtn.hidden = true; trow.appendChild(newBtn);
   const slider = el('div', 'slider'); slider.innerHTML = `<span>Helper wings</span>`;
-  const range = document.createElement('input'); range.type = 'range'; range.min = '0'; range.max = '2.5'; range.step = '0.1'; range.value = '1.2'; slider.appendChild(range);
-  const rangeVal = el('span', null, 'lots'); slider.appendChild(rangeVal);
+  const range = document.createElement('input'); range.type = 'range'; range.min = '0'; range.max = '2.5'; range.step = '0.1'; range.value = String(settings.helper); slider.appendChild(range);
+  const rangeVal = el('span', null, describeHelper(settings.helper)); slider.appendChild(rangeVal);
   title.appendChild(slider);
-  title.appendChild(el('div', 'keys', 'Arrows ← → turn · ↑ ↓ up and down · SPACE fold wings and hide<br>or hold the mouse and drag'));
+  const chRow = el('div', 'row'); title.appendChild(chRow);
+  const chapterButtons = (row) => { for (const c of chapters) { const b = el('button', 'small' + (c.id === chapter.id ? ' on' : ''), `${c.subtitle}${c.done ? ' ✓' : ''}`); b.onclick = () => onChapter(c.id); row.appendChild(b); } };
+  chapterButtons(chRow);
+  title.appendChild(el('div', 'keys', 'Arrows ← → turn · ↑ ↓ up and down · SPACE fold wings and hide · ESC pause<br>or hold the mouse and drag'));
   root.appendChild(title);
-  const describeHelper = (v) => v < 0.3 ? 'free flight' : v < 1 ? 'a little' : v < 1.8 ? 'lots' : 'nearly flies itself';
-  range.oninput = () => { rangeVal.textContent = describeHelper(+range.value); onHelper(+range.value); };
   startBtn.onclick = () => onStart();
   newBtn.onclick = () => onNewGame();
 
+  // ---------- pause menu
+  const menu = el('div', 'card menu'); menu.hidden = true;
+  menu.appendChild(el('h1', null, '⏸ Paused'));
+  const resumeBtn = el('button', 'big', 'Resume'); menu.appendChild(resumeBtn); resumeBtn.onclick = () => onResume();
+  const mHelper = el('div', 'row'); mHelper.innerHTML = '<span>Helper wings</span>';
+  const mRange = document.createElement('input'); mRange.type = 'range'; mRange.min = '0'; mRange.max = '2.5'; mRange.step = '0.1'; mRange.value = String(settings.helper); mHelper.appendChild(mRange);
+  const mRangeVal = el('span', null, describeHelper(settings.helper)); mHelper.appendChild(mRangeVal); menu.appendChild(mHelper);
+  const mSound = el('div', 'row'); mSound.innerHTML = '<span>Sound</span>';
+  const vol = document.createElement('input'); vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.step = '5'; vol.value = String(Math.round(settings.volume * 100)); mSound.appendChild(vol);
+  const muteBtn = el('button', 'small' + (settings.muted ? ' on' : ''), 'Mute'); mSound.appendChild(muteBtn); menu.appendChild(mSound);
+  const mMusic = el('div', 'row'); mMusic.appendChild(el('span', null, '🎵')); const trackName = el('span', null, ''); mMusic.appendChild(trackName);
+  const nextBtn = el('button', 'small', 'Next track'); mMusic.appendChild(nextBtn); menu.appendChild(mMusic);
+  const mCh = el('div', 'row'); mCh.appendChild(el('span', null, 'Chapter')); chapterButtons(mCh); menu.appendChild(mCh);
+  const restartBtn = el('button', 'small', 'Restart chapter'); menu.appendChild(restartBtn); restartBtn.onclick = () => onRestart();
+  root.appendChild(menu);
+  vol.oninput = () => onVolume(+vol.value / 100);
+  muteBtn.onclick = () => { const m = !muteBtn.classList.contains('on'); muteBtn.classList.toggle('on', m); onMute(m); };
+  nextBtn.onclick = () => onNextTrack();
+  const setHelper = (v, from) => { if (from !== range) range.value = String(v); if (from !== mRange) mRange.value = String(v); rangeVal.textContent = mRangeVal.textContent = describeHelper(v); onHelper(v); };
+  range.oninput = () => setHelper(+range.value, range);
+  mRange.oninput = () => setHelper(+mRange.value, mRange);
+
+  // ---------- story card, toast, banner, flash, end
   const card = el('div', 'card'); card.hidden = true;
   const cardText = el('p'); card.appendChild(cardText);
   const cardBtn = el('button', 'big', 'Fly!'); card.appendChild(cardBtn);
@@ -55,7 +89,6 @@ export function createUI({ onStart, onNewGame, onFly, onHelper }) {
   root.appendChild(banner);
 
   const flashEl = el('div', 'flash'); root.appendChild(flashEl);
-
   const end = el('div', 'card'); end.hidden = true; root.appendChild(end);
 
   return {
@@ -72,6 +105,7 @@ export function createUI({ onStart, onNewGame, onFly, onHelper }) {
     },
     showCard(text, button = 'Fly!') { cardText.textContent = text; cardBtn.textContent = button; card.hidden = false; },
     hideCard() { card.hidden = true; },
+    cardOpen() { return !title.hidden || !card.hidden || !end.hidden; },
     toast(titleText, text, ms = 4500) {
       toastEl.innerHTML = `<b>${titleText}</b>${text}`; toastEl.hidden = false; toastEl.style.opacity = '1';
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; setTimeout(() => { toastEl.hidden = true; }, 400); }, ms);
@@ -86,6 +120,17 @@ export function createUI({ onStart, onNewGame, onFly, onHelper }) {
       discList.innerHTML = list.length ? '' : '<li>Nothing yet. Fly to a flower!</li>';
       for (const d of list) { const li = el('li', null, `<b>${d.kind === 'gift' ? '🎁 ' : '💡 '}${d.title}</b>${d.text}`); discList.appendChild(li); }
     },
-    showEnd(text) { end.innerHTML = `<h1>🌼 Spring is over</h1><p>${text}</p><small>Summer is the caterpillar's chapter. Coming soon.</small>`; end.hidden = false; },
+    showPause(name) { trackName.textContent = name; mRange.value = String(range.value); mRangeVal.textContent = describeHelper(+range.value); menu.hidden = false; },
+    hidePause() { menu.hidden = true; },
+    setTrackName(name) { trackName.textContent = name; },
+    setSunset(s) { sunEl.textContent = s == null ? '' : `🌇 ${Math.max(0, Math.ceil(s))}s`; },
+    setWind(w) { windEl.textContent = w == null ? '' : `🍃 wind ${w >= 2 ? 'strong' : w >= 1.5 ? 'medium' : 'light'}`; },
+    setPantry(n, total) { pantryEl.innerHTML = ''; if (total == null) return; for (let i = 0; i < total; i++) pantryEl.appendChild(el('span', i < n ? 'on' : '')); },
+    showEnd(text, next) {
+      end.innerHTML = `<h1>${chapter.endTitle ?? 'Chapter complete'}</h1><p>${text}</p>`;
+      if (next) { const b = el('button', 'big', next.nextLabel); b.onclick = () => onChapter(next.nextId); end.appendChild(b); }
+      if (chapter.endNote) end.appendChild(el('small', null, chapter.endNote));
+      end.hidden = false;
+    },
   };
 }
