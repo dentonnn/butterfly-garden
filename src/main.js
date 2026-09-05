@@ -12,6 +12,7 @@ import { makeButterfly, makeBird, makeDragonfly, makeKite } from './butterfly.js
 import { createUI } from './ui.js';
 import { generateLayout } from './layout.js';
 import { createVoice } from './voice.js';
+import { createPost } from './style.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -33,7 +34,7 @@ const HZ = chapter.hazards.map(h => {
 });
 const hollowById = (id) => HZ.find(h => h.type === 'hollow' && h.id === id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, narration: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false, narration: true }; } }
+function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true }; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
 const settings = loadSettings();
 let helperK = settings.helper;
@@ -45,13 +46,17 @@ function gotoChapter(id) { location.href = `${location.pathname}?chapter=${id}`;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = settings.shadows !== false; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;
 document.body.prepend(renderer.domElement);
+const post = createPost(renderer);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 260);
 const camLook = new THREE.Vector3();
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); });
 
 const garden = buildGarden(scene, chapter);
+garden.setShadows(settings.shadows !== false);
 const audio = createAudio();
 const voice = createVoice({ enabled: settings.narration !== false, onDuck: (on) => audio.setDuck(on) });
 const L = (id, opts) => voice.say(id, opts);
@@ -126,6 +131,7 @@ const ui = createUI({
   onPause: () => togglePause(true),
   onResume: () => togglePause(false),
   onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
+  onShadows: v => { renderer.shadowMap.enabled = v; garden.setShadows(v); settings.shadows = v; saveSettings(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); },
   onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
   onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); },
   onNewGame: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
@@ -487,6 +493,7 @@ function animate(dt) {
   camLook.lerp(new THREE.Vector3(b.x + f.x * 3, b.y + 0.3, b.z + f.z * 3), a);
   camera.lookAt(camLook);
   garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
+  garden.setViewer(camera.position);
 }
 
 function frame(now) {
@@ -495,7 +502,7 @@ function frame(now) {
   if (!paused && !menuOpen) simulate(dt);
   updateBanner(); pumpToasts();
   animate(dt);
-  renderer.render(scene, camera);
+  post.render(scene, camera);
 }
 
 // ---------- boot
