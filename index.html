@@ -5,8 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butterfly Garden</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe6ff; font-family: -apple-system, "Helvetica Neue", sans-serif; }
+  :root { --ink: #3b2a1a; --card: rgba(255, 252, 240, 0.96); --accent: #ff8a3d; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe6ff; font-family: -apple-system, "Avenir Next", "Helvetica Neue", sans-serif; color: var(--ink); }
   canvas { display: block; }
+  #overlay { position: fixed; inset: 0; pointer-events: none; }
+  #overlay > * { pointer-events: auto; }
+  .hud { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .tank { width: 220px; height: 26px; border-radius: 14px; background: rgba(255,255,255,0.55); border: 3px solid #fff; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .tank > div { height: 100%; width: 50%; background: linear-gradient(90deg, #ffb703, #ffd23f); transition: width 0.3s; }
+  .tank.low > div { background: linear-gradient(90deg, #ff6b6b, #ffa8a8); }
+  .label { font-size: 18px; font-weight: 700; text-shadow: 0 1px 0 #fff; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; display: inline-block; }
+  .gifts { display: flex; gap: 6px; }
+  .gift { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.5); border: 2px solid #fff; display: grid; place-items: center; font-size: 20px; opacity: 0.35; filter: grayscale(1); }
+  .gift.on { opacity: 1; filter: none; background: #fff3a0; }
+  .topright { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+  button { font: inherit; font-size: 20px; font-weight: 700; color: var(--ink); background: #fff; border: 3px solid var(--accent); border-radius: 18px; padding: 10px 22px; cursor: pointer; box-shadow: 0 3px 0 var(--accent); }
+  button:active { transform: translateY(2px); box-shadow: none; }
+  button.big { font-size: 28px; padding: 16px 40px; }
+  .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--card); border-radius: 28px; padding: 32px 40px; max-width: 620px; width: calc(100% - 64px); box-sizing: border-box; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
+  .card h1 { font-size: 44px; margin: 0 0 8px; }
+  .card p { font-size: 26px; line-height: 1.35; margin: 12px 0 24px; }
+  .card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .card small { display: block; margin-top: 18px; font-size: 15px; opacity: 0.7; }
+  .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--card); border-radius: 18px; padding: 14px 22px; max-width: 560px; font-size: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); transition: opacity 0.4s; }
+  .toast b { display: block; font-size: 16px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+  .banner { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); background: rgba(60, 30, 10, 0.85); color: #fff; border-radius: 16px; padding: 12px 24px; font-size: 24px; font-weight: 700; text-align: center; min-width: 320px; }
+  .banner .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.25); margin-top: 8px; overflow: hidden; }
+  .banner .bar > div { height: 100%; background: #ffd23f; width: 0%; }
+  .banner.web { background: rgba(255,255,255,0.9); color: var(--ink); }
+  .banner.tired { background: rgba(80, 100, 200, 0.85); }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+  .disc { position: absolute; inset: 40px; background: var(--card); border-radius: 28px; padding: 24px 32px; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
+  .disc h2 { margin: 0 0 12px; font-size: 32px; }
+  .disc ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .disc li { background: #fff; border-radius: 16px; padding: 12px 16px; font-size: 18px; }
+  .disc li b { display: block; font-size: 20px; margin-bottom: 4px; }
+  .disc .close { position: absolute; top: 16px; right: 16px; }
+  .slider { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 18px; margin-top: 12px; }
+  input[type=range] { width: 200px; }
+  .keys { font-size: 16px; opacity: 0.75; margin-top: 10px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>

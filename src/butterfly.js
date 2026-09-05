@@ -1,0 +1,76 @@
+import * as THREE from '../vendor/three.module.js';
+
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, ...extra });
+
+function wingGeometry(mirror) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.1); s.lineTo(0.55, 0.62); s.lineTo(1.15, 0.5); s.lineTo(1.3, 0.2); s.lineTo(0.95, -0.05);
+  s.lineTo(1.05, -0.5); s.lineTo(0.7, -0.78); s.lineTo(0.3, -0.55); s.lineTo(0.05, -0.2); s.lineTo(0, 0.1);
+  const g = new THREE.ShapeGeometry(s);
+  g.rotateX(Math.PI / 2);            // shape y -> world +z (forward)
+  if (mirror) g.scale(-1, 1, 1);
+  return g;
+}
+
+export function makeButterfly({ colour = 0xf28c28, edge = 0x2b1d0e, scale = 1 } = {}) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.6, 3, 6), lambert(edge)); body.rotation.x = Math.PI / 2; group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), lambert(edge)); head.position.z = 0.4; group.add(head);
+  for (const s of [-1, 1]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4), lambert(edge));
+    ant.position.set(s * 0.08, 0.15, 0.5); ant.rotation.x = -0.9; ant.rotation.z = s * 0.35; group.add(ant);
+  }
+  const wingMat = lambert(colour);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); group.add(pivot);
+    const w = new THREE.Mesh(wingGeometry(s < 0), wingMat); pivot.add(w);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(w.geometry), new THREE.LineBasicMaterial({ color: edge })); pivot.add(outline);
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 8), lambert(edge)); spot.rotation.x = -Math.PI / 2; spot.position.set(s * 0.9, 0.005, 0.25); pivot.add(spot);
+    wings.push({ pivot, side: s });
+  }
+  group.scale.setScalar(scale);
+  return {
+    group,
+    update(t, { folded = false, landed = false, tumble = 0, bank = 0 } = {}) {
+      let a;
+      if (folded) a = 1.45;
+      else if (landed) a = 0.9 + 0.45 * Math.sin(t * 3.5);
+      else a = 0.15 + 0.8 * Math.sin(t * 2 * Math.PI * 4.5);
+      for (const w of wings) w.pivot.rotation.z = -w.side * a;
+      group.rotation.z = tumble > 0 ? tumble * Math.PI * 4 : (bank ?? 0);
+    },
+  };
+}
+
+export function makeBird() {
+  const group = new THREE.Group();
+  const dark = lambert(0x3a3a3a);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), dark); body.scale.set(0.8, 0.75, 1.5); group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), lambert(0x1e1e1e)); head.position.set(0, 0.28, 0.55); group.add(head);
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), lambert(0x1e1e1e)); crest.position.set(0, 0.55, 0.45); crest.rotation.x = -0.4; group.add(crest);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 5), lambert(0x333333)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.25, 0.85); group.add(beak);
+  const vent = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), lambert(0xe0262b)); vent.position.set(0, -0.2, -0.45); group.add(vent);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.7), dark); tail.position.set(0, 0.05, -0.85); group.add(tail);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); group.add(pivot);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.5), lambert(0x4a4a4a)); w.position.x = s * 0.6; pivot.add(w);
+    wings.push({ pivot, side: s });
+  }
+  return { group, update(t) { const a = 0.6 * Math.sin(t * 2 * Math.PI * 3); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
+}
+
+export function makeDragonfly() {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.7, 3, 6), lambert(0x2fa8d8)); body.rotation.x = Math.PI / 2; group.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), lambert(0x1f7fa8)); head.position.z = 0.42; group.add(head);
+  const wings = [];
+  const wmat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) for (const z of [0.12, -0.08]) {
+    const pivot = new THREE.Group(); pivot.position.z = z; group.add(pivot);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.13), wmat); w.rotation.x = -Math.PI / 2; w.position.x = s * 0.32; pivot.add(w);
+    wings.push({ pivot, side: s });
+  }
+  return { group, update(t) { const a = 0.35 * Math.sin(t * 2 * Math.PI * 12); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
+}
