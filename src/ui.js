@@ -7,8 +7,8 @@ const GIFT_ICON = { sunwings: '☀️', bigsip: '🍯', scent: '🌸', badtaste:
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 const describeHelper = (v) => v < 0.3 ? 'free flight' : v < 1 ? 'a little' : v < 1.8 ? 'lots' : 'nearly flies itself';
 
-export function createUI({ chapter, chapters = [], settings = { helper: 1.2, volume: 0.7, muted: false },
-  onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume }) {
+export function createUI({ chapter, chapters = [], settings = { helper: 1.2, volume: 0.7, muted: false, narration: true },
+  onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume, onNarration = () => {}, onShuffle = () => {} }) {
   const root = document.getElementById('overlay');
 
   // ---------- HUD
@@ -65,7 +65,13 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const mMusic = el('div', 'row'); mMusic.appendChild(el('span', null, '🎵')); const trackName = el('span', null, ''); mMusic.appendChild(trackName);
   const nextBtn = el('button', 'small', 'Next track'); mMusic.appendChild(nextBtn); menu.appendChild(mMusic);
   const mCh = el('div', 'row'); mCh.appendChild(el('span', null, 'Chapter')); chapterButtons(mCh); menu.appendChild(mCh);
-  const restartBtn = el('button', 'small', 'Restart chapter'); menu.appendChild(restartBtn); restartBtn.onclick = () => onRestart();
+  const mNar = el('div', 'row'); mNar.appendChild(el('span', null, '🗣️ Narration'));
+  const narBtn = el('button', 'small' + (settings.narration !== false ? ' on' : ''), settings.narration !== false ? 'On' : 'Off'); mNar.appendChild(narBtn); menu.appendChild(mNar);
+  narBtn.onclick = () => { const v = !narBtn.classList.contains('on'); narBtn.classList.toggle('on', v); narBtn.textContent = v ? 'On' : 'Off'; onNarration(v); };
+  const mBottom = el('div', 'row');
+  const shuffleBtn = el('button', 'small', '🎲 Shuffle garden'); shuffleBtn.title = 'A new layout for this chapter'; mBottom.appendChild(shuffleBtn); shuffleBtn.onclick = () => onShuffle();
+  const restartBtn = el('button', 'small', 'Restart chapter'); mBottom.appendChild(restartBtn); restartBtn.onclick = () => onRestart();
+  menu.appendChild(mBottom);
   root.appendChild(menu);
   vol.oninput = () => onVolume(+vol.value / 100);
   muteBtn.onclick = () => { const m = !muteBtn.classList.contains('on'); muteBtn.classList.toggle('on', m); onMute(m); };

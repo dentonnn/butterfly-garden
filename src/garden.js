@@ -280,7 +280,7 @@ export function buildGarden(scene, chapter) {
     },
     setLeafGlow(leaf) { for (const m of leafMeshes) m.glow.visible = m.data === leaf; },
     setOpen(ids) { for (const [fid, st] of flowers) { const open = !ids || ids.includes(fid); st.head.visible = open; st.bud.visible = !open; st.data.open = open; } },
-    setFenceRadius(r) { const gap = r > chapter.fenceRadius; for (const h of hedge) { const d = Math.atan2(Math.sin(h.a - Math.PI), Math.cos(h.a - Math.PI)); h.mesh.visible = !(gap && Math.abs(d) < 0.35); } },
+    setFenceRadius(r) { const gap = r > chapter.fenceRadius; const ga = Math.PI / 2 - (chapter.meadowHeading ?? Math.PI / 2 - Math.PI); for (const h of hedge) { const d = Math.atan2(Math.sin(h.a - ga), Math.cos(h.a - ga)); h.mesh.visible = !(gap && Math.abs(d) < 0.35); } },
     setWind(v) { wind = v; windLeaves.visible = !!v; },
     setDusk(u) { const c = skyDay.clone().lerp(skyDusk, u); scene.background.copy(c); scene.fog.color.copy(c); hemi.intensity = 0.95 - 0.5 * u; sun.intensity = 1.15 - 0.7 * u; },
     setPantry(n) { jars.forEach((j, i) => { j.visible = i < n; }); },
