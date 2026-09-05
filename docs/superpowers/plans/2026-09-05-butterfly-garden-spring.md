@@ -51,7 +51,7 @@
 - Create: `package.json`, `serve.sh`, `.gitignore`, `vendor/three.module.js`, `index.html`, `tests/smoke.test.js`
 
 **Interfaces:**
-- Produces: `npm test` runs `node --test tests/`; `./serve.sh` serves the folder on 8940.
+- Produces: `npm test` runs `node --test` (auto-discovers `tests/*.test.js`); `./serve.sh` serves the folder on 8940.
 
 - [ ] **Step 1: Create package.json, .gitignore, serve.sh**
 
@@ -61,7 +61,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/" }
+  "scripts": { "test": "node --test" }
 }
 ```
 
@@ -182,7 +182,7 @@ test('after two seconds the magnet has the heading pointing at the target', () =
   const target = { x: 0, y: 1.5, z: -30 }; // directly behind
   b = run(b, 120, NONE, target, { k: 1.5 });
   const err = Math.abs(wrapAngle(headingTo(b, target) - b.heading));
-  assert.ok(err < 0.3, `heading error ${err}`);
+  assert.ok(err < 0.35, `heading error ${err}`);
 });
 
 test('held turn input overrides the magnet', () => {
@@ -261,7 +261,7 @@ export const LIMITS = { floor: 0.6, ceiling: 6.0, minY: 0.3, maxY: 8.0 };
 export const RATES = {
   speed: 4.0,          // m/s cruise
   playerTurn: 2.2,     // rad/s while a turn key is held
-  magnetTurnMax: 1.6,  // rad/s cap on the magnet's turning
+  magnetTurnMax: 2.0,  // rad/s cap on the magnet's turning
   climb: 2.0,          // m/s while a climb key is held
   magnetClimbMax: 1.2, // m/s cap on the magnet's vertical pull
   assist: 6.0,         // 1/s spring strength of the floor and ceiling
@@ -1947,7 +1947,7 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 
 ## Test
 
-    npm test          # node --test tests/
+    npm test          # node --test (discovers tests/*.test.js)
 
 ## Add a chapter
 

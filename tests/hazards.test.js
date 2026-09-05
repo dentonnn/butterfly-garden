@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  checkHazards, branchPushOut, inShade, nearestLeaf, onLeaf,
+  createWebTrap, wiggle, isFree, WEB_WIGGLES_TO_ESCAPE,
+  createEncounter, stepEncounter,
+} from '../src/hazards.js';
+
+const hazards = [
+  { type: 'web', x: 0, y: 1.5, z: 0, r: 1.0, rot: 0 },
+  { type: 'branch', x: 10, y: 1.5, z: 0, len: 6, rot: 0, r: 0.25 }, // runs along +z from (10, 1.5, -3) to (10, 1.5, 3)
+  { type: 'rain', x: -10, z: 0, r: 3 },
+];
+
+test('web catches inside its radius, not outside', () => {
+  assert.ok(checkHazards({ x: 0.3, y: 1.6, z: 0.2 }, hazards).web);
+  assert.equal(checkHazards({ x: 2, y: 1.5, z: 0 }, hazards).web, null);
+});
+
+test('branch hits near its axis along its length, misses beyond its ends', () => {
+  assert.ok(checkHazards({ x: 10.3, y: 1.5, z: 1 }, hazards).branch);
+  assert.equal(checkHazards({ x: 10.3, y: 1.5, z: 5 }, hazards).branch, null);
+  assert.equal(checkHazards({ x: 12, y: 1.5, z: 0 }, hazards).branch, null);
+});
+
+test('rain is a vertical column', () => {
+  assert.equal(checkHazards({ x: -10, y: 5, z: 1 }, hazards).rain, true);
+  assert.equal(checkHazards({ x: -5, y: 1, z: 0 }, hazards).rain, false);
+});
+
+test('branchPushOut moves the butterfly at least 0.5 m off the axis', () => {
+  const b = { x: 10.1, y: 1.5, z: 0 };
+  const p = branchPushOut(b, hazards[1]);
+  assert.ok(Math.hypot(p.x - 10, p.y - 1.5) >= 0.5 - 1e-9);
+});
+
+test('shade under a canopy', () => {
+  const trees = [{ x: 0, z: 0, h: 10 }];
+  assert.equal(inShade({ x: 2, y: 1.5, z: 2 }, trees), true);
+  assert.equal(inShade({ x: 8, y: 1.5, z: 0 }, trees), false);
+  assert.equal(inShade({ x: 0, y: 9.5, z: 0 }, trees), false);
+});
+
+test('nearest leaf and onLeaf', () => {
+  const leaves = [{ x: 0, z: 0 }, { x: 10, z: 0 }];
+  assert.equal(nearestLeaf({ x: 7, z: 1 }, leaves), leaves[1]);
+  assert.equal(onLeaf({ x: 10.5, y: 1.2, z: 0.5 }, leaves[1]), true);
+  assert.equal(onLeaf({ x: 10.5, y: 4, z: 0.5 }, leaves[1]), false);
+  assert.equal(onLeaf({ x: 13, y: 1, z: 0 }, leaves[1]), false);
+});
+
+test('web trap: only direction changes count as wiggles', () => {
+  let t = createWebTrap();
+  t = wiggle(t, -1); t = wiggle(t, -1); t = wiggle(t, 0);
+  assert.equal(t.wiggles, 1);
+  t = wiggle(t, 1); t = wiggle(t, -1); t = wiggle(t, 1);
+  assert.equal(t.wiggles, WEB_WIGGLES_TO_ESCAPE);
+  assert.ok(isFree(t));
+});
+
+test('encounter: announce then hunting, hidden when folded on the leaf', () => {
+  let e = createEncounter({ mode: 'swoop', hideWindow: 4 });
+  assert.equal(e.phase, 'announce');
+  e = stepEncounter(e, 1.6, { onLeaf: false, folded: false });
+  assert.equal(e.phase, 'hunting');
+  e = stepEncounter(e, 1, { onLeaf: true, folded: false });
+  assert.equal(e.phase, 'hunting');
+  e = stepEncounter(e, 0.1, { onLeaf: true, folded: true });
+  assert.equal(e.phase, 'resolved'); assert.equal(e.result, 'hidden');
+  e = stepEncounter(e, 3, {});
+  assert.equal(e.phase, 'done');
+});
+
+test('encounter: window runs out -> swooped in swoop mode, passed in pass mode', () => {
+  for (const [mode, result] of [['swoop', 'swooped'], ['pass', 'passed']]) {
+    let e = createEncounter({ mode, hideWindow: 4 });
+    e = stepEncounter(e, 2, {});
+    for (let i = 0; i < 50; i++) e = stepEncounter(e, 0.1, {});
+    assert.equal(e.phase, 'resolved'); assert.equal(e.result, result);
+  }
+});
+
+test('encounter: eyespots and bad taste extend the window', () => {
+  let e = createEncounter({ mode: 'swoop', hideWindow: 6, hesitation: 1.5 });
+  assert.equal(e.window, 7.5);
+  e = stepEncounter(e, 2, {});
+  e = stepEncounter(e, 7, {});
+  assert.equal(e.phase, 'hunting');
+  assert.ok(e.progress > 0.9 && e.progress < 1);
+});
