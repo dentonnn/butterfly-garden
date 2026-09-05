@@ -126,6 +126,8 @@ export function createAudio() {
     shiver:  (t) => { for (let i = 0; i < 6; i++) osc('sine', 620, t + i * 0.05, 0.04, 0.06, master); },
     takeoff: (t) => osc('sine', 320, t, 0.15, 0.08, master, { sweepTo: 640 }),
     pass:    (t) => osc('sine', 900, t, 0.5, 0.06, master, { sweepTo: 500 }),
+    gust:    (t) => { noise(t, 1.4, 0.12, master, 900); noise(t + 0.2, 1.0, 0.08, master, 1600); },
+    whoosh:  (t) => { noise(t, 0.5, 0.14, master, 700); osc('sine', 200, t, 0.5, 0.06, master, { sweepTo: 90 }); },
   };
   api.sfx = (name) => { if (!api.started || !SFX[name]) return; SFX[name](ctx.currentTime + 0.01); };
   return api;
