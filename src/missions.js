@@ -58,7 +58,7 @@ export function landOnFlower(state, chapter, flowerId) {
   }
   if (flower.fact && !next.discoveries.some(d => d.kind === 'fact' && d.id === flowerId)) {
     next = addDiscovery(next, { kind: 'fact', id: flowerId, title: flower.name, text: flower.fact });
-    events.push({ type: 'fact', title: flower.name, text: flower.fact });
+    events.push({ type: 'fact', title: flower.name, text: flower.fact, flowerId });
   }
   if (flower.musicLayer && !next.layers.includes(flower.musicLayer)) {
     next = { ...next, layers: [...next.layers, flower.musicLayer] };

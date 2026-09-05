@@ -91,11 +91,14 @@ export function createAudio() {
     l.gain.gain.linearRampToValueAtTime(LEVEL[name], now + 2.0);
   };
   api.setLayers = (names) => { for (const n of names) api.unlock(n); };
+  let ducked = false;
+  const musicLevel = () => (dangerOn ? 0.22 : 1) * (ducked ? 0.35 : 1);
+  api.setDuck = (on) => { ducked = !!on; if (!api.started) return; const now = ctx.currentTime; music.gain.cancelScheduledValues(now); music.gain.setValueAtTime(music.gain.value, now); music.gain.linearRampToValueAtTime(musicLevel(), now + 0.3); };
   api.setDanger = (on) => {
     dangerOn = !!on;
     if (!api.started) return;
     const now = ctx.currentTime;
-    music.gain.cancelScheduledValues(now); music.gain.setValueAtTime(music.gain.value, now); music.gain.linearRampToValueAtTime(on ? 0.22 : 1, now + 0.8);
+    music.gain.cancelScheduledValues(now); music.gain.setValueAtTime(music.gain.value, now); music.gain.linearRampToValueAtTime(musicLevel(), now + 0.8);
     danger.gain.cancelScheduledValues(now); danger.gain.setValueAtTime(danger.gain.value, now); danger.gain.linearRampToValueAtTime(on ? 0.16 : 0, now + 0.8);
   };
 
@@ -109,7 +112,7 @@ export function createAudio() {
       if (!api.started) return;
       stepIdx = 0; nextTime = ctx.currentTime + 0.05;
       padOscs.forEach((o, i) => o.frequency.setTargetAtTime(noteFreq(track.pad[i] ?? track.pad[0]), ctx.currentTime, 0.2));
-      const n2 = ctx.currentTime; music.gain.cancelScheduledValues(n2); music.gain.setValueAtTime(music.gain.value, n2); music.gain.linearRampToValueAtTime(dangerOn ? 0.22 : 1, n2 + 0.8);
+      const n2 = ctx.currentTime; music.gain.cancelScheduledValues(n2); music.gain.setValueAtTime(music.gain.value, n2); music.gain.linearRampToValueAtTime(musicLevel(), n2 + 0.8);
     }, 750);
   };
   api.setVolume = (v) => { volume = Math.max(0, Math.min(1, v)); applyMaster(); };
