@@ -51,7 +51,7 @@
 - Create: `package.json`, `serve.sh`, `.gitignore`, `vendor/three.module.js`, `index.html`, `tests/smoke.test.js`
 
 **Interfaces:**
-- Produces: `npm test` runs `node --test tests/`; `./serve.sh` serves the folder on 8940.
+- Produces: `npm test` runs `node --test` (auto-discovers `tests/*.test.js`); `./serve.sh` serves the folder on 8940.
 
 - [ ] **Step 1: Create package.json, .gitignore, serve.sh**
 
@@ -61,7 +61,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/" }
+  "scripts": { "test": "node --test" }
 }
 ```
 
@@ -1947,7 +1947,7 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 
 ## Test
 
-    npm test          # node --test tests/
+    npm test          # node --test (discovers tests/*.test.js)
 
 ## Add a chapter
 
