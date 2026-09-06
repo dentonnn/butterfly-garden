@@ -132,6 +132,7 @@ export function createAudio() {
     gust:    (t) => { noise(t, 1.4, 0.12, master, 900); noise(t + 0.2, 1.0, 0.08, master, 1600); },
     whoosh:  (t) => { noise(t, 0.5, 0.14, master, 700); osc('sine', 200, t, 0.5, 0.06, master, { sweepTo: 90 }); },
   };
+  api.debug = () => ({ started: api.started, state: ctx?.state, master: master?.gain.value, music: music?.gain.value, danger: danger?.gain.value, track: track.id, ducked, layers: Object.fromEntries(Object.entries(layers).map(([k, l]) => [k, +l.gain.gain.value.toFixed(2)])) });
   api.sfx = (name) => { if (!api.started || !SFX[name]) return; SFX[name](ctx.currentTime + 0.01); };
   return api;
 }

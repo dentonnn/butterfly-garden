@@ -99,6 +99,11 @@ function missionNow() { return M.currentMission(ms, chapter); }
 const keys = new Set();
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { togglePause(!menuOpen); e.preventDefault(); return; }
+  if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') && !e.repeat) {
+    // a visible card, menu or end screen: Enter/Space presses its main button (Start, Fly!, Next, Morning, Resume, next chapter)
+    const btn = document.querySelector('.card:not([hidden]) button.big, .card:not([hidden]) button');
+    if (btn) { btn.click(); e.preventDefault(); return; }
+  }
   keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -517,6 +522,7 @@ requestAnimationFrame(frame);
 window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, speech: voice.state, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
 window.__bgVoice = voice;
+window.__bgAudio = audio;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };
 window.__bgTank = (v) => { ms = { ...ms, tank: v }; };

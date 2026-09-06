@@ -6,11 +6,12 @@ A gentle 3D butterfly flight game for small pilots. Three chapters: Spring, Autu
 
     ./serve.sh        # serves on http://127.0.0.1:8940 and opens the browser
 
-No install, no build. Chrome refuses ES modules over `file://`, which is the only reason a server is needed.
+No install, no build. Chrome refuses ES modules over `file://`, which is the only reason a server is needed. The server (`tools/serve.mjs`) disables caching, so edited code, story text and re-recorded voice clips always load fresh. If a browser tab was opened against an older server, hard-reload it once (Cmd-Shift-R).
 
 ## Play
 
 - Arrows ← → turn, ↑ ↓ climb and dive. Or hold the mouse and drag. Flight has inertia: she banks into turns and coasts.
+- Enter or Space presses the button on any card (Start, Fly!, Next, Resume), so the whole game can be played from the keyboard.
 - SHIFT flies faster (drains nectar faster), Z flies slower, the mouse wheel sets a cruising speed. The blue/orange gauge shows speed.
 - SPACE folds wings and holds still. Use it on a glowing leaf when a bird comes.
 - Follow the dotted path to the lit flower. Drink from three flowers, fly home.
