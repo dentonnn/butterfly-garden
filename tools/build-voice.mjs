@@ -14,7 +14,7 @@ const outDir = join(root, 'voice');
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const PREFERRED = ['Ava (Premium)', 'Zoe (Premium)', 'Samantha (Enhanced)', 'Serena (Premium)', 'Karen (Premium)', 'Samantha'];
+const PREFERRED = ['Matilda (Enhanced)', 'Ava (Premium)', 'Zoe (Premium)', 'Samantha (Enhanced)', 'Serena (Premium)', 'Karen (Premium)', 'Samantha'];
 
 function installedVoices() {
   const out = execFileSync('say', ['-v', '?'], { encoding: 'utf8' });

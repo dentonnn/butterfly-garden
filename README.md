@@ -52,7 +52,9 @@ A narrator reads the story cards and tells her where to fly next, plus hints for
     node tools/build-voice.mjs                 # record every line with the best installed voice
     node tools/build-voice.mjs --voice "Ava (Premium)"
 
-For a natural narrator, download a Premium or Enhanced voice first: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices (Ava, Zoe, or Samantha Enhanced), then re-run the command. Only changed lines are re-recorded. Toggle narration in the pause menu.
+Lines never overlap: a sentence always finishes, then a short pause. A priority hierarchy (`src/speech.js`) decides what plays: **urgent** (a bird, the mantis, the kite, caught, nightfall) jumps to the front; **story** (cards, rewards, where to fly next, gifts) always plays, in order; **teaching** (facts, hints) plays into silence or waits up to ten seconds; **ambient** (weather remarks, control tips) only into silence, and never more than one every eight seconds.
+
+The current narrator is Matilda (Enhanced). For another natural voice, download a Premium or Enhanced voice first: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices (Ava, Zoe, or Samantha Enhanced), then re-run the command. Only changed lines are re-recorded. Toggle narration in the pause menu.
 
 ## Music
 

@@ -59,7 +59,7 @@ const garden = buildGarden(scene, chapter);
 garden.setShadows(settings.shadows !== false);
 const audio = createAudio();
 const voice = createVoice({ enabled: settings.narration !== false, onDuck: (on) => audio.setDuck(on) });
-const L = (id, opts) => voice.say(id, opts);
+const L = (id) => voice.say(id);
 const hero = makeButterfly({ colour: 0xf28c28, edge: 0x2b1d0e }); scene.add(hero.group);
 const FRIEND_COLOURS = [0xff7bc1, 0x8ecae6, 0xffd166, 0xb5e48c, 0xf4a261];
 const friends = []; let friendCount = 0;
@@ -500,7 +500,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (!paused && !menuOpen) simulate(dt);
-  updateBanner(); pumpToasts();
+  updateBanner(); pumpToasts(); voice.tick();
   animate(dt);
   post.render(scene, camera);
 }
@@ -514,8 +514,9 @@ ui.showTitle({ canContinue });
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.
-window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
+window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, speech: voice.state, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
+window.__bgVoice = voice;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };
 window.__bgTank = (v) => { ms = { ...ms, tank: v }; };
