@@ -1,16 +1,20 @@
 // Voice narration player: pre-recorded clips in voice/<id>.m4a, one at a time, scheduled by priority (see speech.js), ducks the music.
 import { createScheduler } from './speech.js';
-const fileFor = (id) => `voice/${id.replace(/[^a-z0-9_-]/gi, '_')}.m4a`;
+// Clip URLs carry the line's text hash from voice/manifest.json, so a re-recorded clip is never served from the browser cache.
+let versions = {}, manifestReady = null;
+function loadManifest() { if (!manifestReady) manifestReady = fetch(`voice/manifest.json?t=${Date.now()}`).then(r => r.json()).then(m => { versions = m.lines ?? {}; versions.__voice = m.voice ?? ''; }).catch(() => {}); return manifestReady; }
+const fileFor = (id) => `voice/${id.replace(/[^a-z0-9_-]/gi, '_')}.m4a?v=${((versions[id] ?? '') + (versions.__voice ?? '')).replace(/[^a-z0-9]/gi, '').slice(0, 24) || Date.now()}`;
 
 export function createVoice({ enabled = true, onDuck = () => {} } = {}) {
   const el = typeof Audio !== 'undefined' ? new Audio() : null;
   let on = enabled, warned = false, playing = false;
+  if (typeof fetch !== 'undefined') loadManifest();
   const sched = createScheduler({
     now: () => performance.now() / 1000,
     play: (id) => {
       if (!el) { sched.ended(); return; }
-      playing = true; onDuck(true); el.src = fileFor(id);
-      el.play().catch(() => { if (!warned) { warned = true; console.warn(`[voice] missing or blocked clip: ${id} — run: node tools/build-voice.mjs`); } finish(); });
+      playing = true; onDuck(true);
+      loadManifest().then(() => { el.src = fileFor(id); return el.play(); }).catch(() => { if (!warned) { warned = true; console.warn(`[voice] missing or blocked clip: ${id} — run: node tools/build-voice.mjs`); } finish(); });
     },
   });
   function finish() { playing = false; sched.ended(); onDuck(false); }

@@ -4,7 +4,7 @@
 // Re-records only lines whose text (or the voice) changed since the last run.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { LINES } from '../src/narration.js';
@@ -47,6 +47,11 @@ for (const { id, text } of LINES) {
   unlinkSync(aiff);
   recorded++;
 }
+// remove clips that no line uses any more (old ids, old voices)
+const keep = new Set(LINES.map(({ id }) => `${id.replace(/[^a-z0-9_-]/gi, '_')}.m4a`));
+let removed = 0;
+for (const f of readdirSync(outDir)) if ((f.endsWith('.m4a') || f.endsWith('.aiff')) && !keep.has(f)) { unlinkSync(join(outDir, f)); removed++; }
+if (removed) console.log(`removed ${removed} orphaned clip(s)`);
 writeFileSync(join(outDir, 'lines.json'), JSON.stringify(Object.fromEntries(LINES.map(l => [l.id, l.text])), null, 2));
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 console.log(`voice: ${voice} · recorded ${recorded} · unchanged ${kept} · total ${LINES.length} → ${outDir}`);
