@@ -4,6 +4,7 @@ export const winter = {
   title: 'Food for the Winter',
   subtitle: 'Winter',
   endTitle: '❄️ We made it to spring',
+  endNote: 'A secret waits in the chapter menu: The Bush. Finish every season to open it.',
   home: { x: 0, z: 0 },
   fenceRadius: 34,
   sunlight: { x: 20, y: 18, z: -30 },

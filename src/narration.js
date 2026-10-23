@@ -5,11 +5,13 @@ const INTRO = {
   spring: 'Hello, little butterfly! Welcome to our garden. It is a warm spring day. Can you see the flower that is glowing? Fly to it, drink the sweet nectar, and bring it home.',
   autumn: 'The leaves are turning orange and gold. Whoosh, the wind is waking up! Fly carefully, little butterfly. What will we find today?',
   winter: 'Brrr! Frost is sparkling on the grass. Only a few flowers are awake. Let us fill the pantry with nectar before the long winter nights.',
+  bush: 'Whoosh! We have shrunk to the size of a petal. This is our secret world: inside the butterfly bush. Everything is as big as the sky. Can you see the flower that is glowing?',
 };
 const END = {
   spring: 'What a lovely spring! Your tiny egg is safe on the milkweed. See you when the leaves turn orange.',
   autumn: 'Autumn is over. We flew with all our friends and came home safe. Now the cold is coming. Are you ready?',
   winter: 'We made it through the winter! Look, the first spring bud is opening. Well done, little butterfly.',
+  bush: 'A whole world inside a bush, and we flew all through it. What an adventure! Come back any time.',
 };
 const GOTO = {
   lantana: 'Can you see the orange lantana glowing? Let us fly there!',
@@ -28,6 +30,11 @@ const GOTO = {
   bauhinia: 'The purple bauhinia is high up in the tree. Fly up, up, up!',
   aloe: 'Look for the orange aloe. Follow the light!',
   ivy: 'The ivy flowers are glowing. Can you find them?',
+  'buddleia-spike': 'The purple buddleia spike is glowing high above us. The butterfly bush itself!',
+  'lantana-cluster': 'The orange lantana cluster is glowing. A whole garden on one flower!',
+  verbena: 'The pink verbena stars are glowing. Follow the light!',
+  clover: 'The clover with its tiny tubes is glowing. Follow the light!',
+  salvia: 'The blue salvia drip cups are glowing. Follow the light!',
 };
 const SYSTEM = {
   home: 'Your tummy is full of nectar! Let us fly home.',
@@ -36,6 +43,8 @@ const SYSTEM = {
   web: 'Oh no, a sticky spider web! Wiggle, wiggle, left and right!',
   free: 'You are free! Off we go.',
   bird: 'A bird! Quick, fly to the glowing leaf and hold very still.',
+  wasp: 'A wasp! Quick, fly to the glowing leaf and hold very still.',
+  'oof-wasp': 'Oof! Wasps are fast and grumpy. Next time, hide on the leaf.',
   onleaf: 'You are on the leaf. Hold space to fold your wings. Shh!',
   hidden: 'Well done! With your wings folded, you look just like a leaf.',
   oof: 'Oof! That bird bumped you and some nectar spilled. Next time, hide on the leaf.',

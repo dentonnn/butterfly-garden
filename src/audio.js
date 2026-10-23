@@ -27,9 +27,12 @@ export function createAudio() {
     node.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
   }
   let noiseBuf = null;
-  function noise(t0, dur, gain, dest, band = 6000) {
+  function noiseBuffer() {
     if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    return noiseBuf;
+  }
+  function noise(t0, dur, gain, dest, band = 6000) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer();
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = band; f.Q.value = 0.8;
     const g = ctx.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     s.connect(f); f.connect(g); g.connect(dest); s.start(t0); s.stop(t0 + dur + 0.02);
@@ -131,8 +134,30 @@ export function createAudio() {
     pass:    (t) => osc('sine', 900, t, 0.5, 0.06, master, { sweepTo: 500 }),
     gust:    (t) => { noise(t, 1.4, 0.12, master, 900); noise(t + 0.2, 1.0, 0.08, master, 1600); },
     whoosh:  (t) => { noise(t, 0.5, 0.14, master, 700); osc('sine', 200, t, 0.5, 0.06, master, { sweepTo: 90 }); },
+    buzz:    (t) => { for (let i = 0; i < 3; i++) osc('sawtooth', 150 + i * 30, t + i * 0.25, 0.24, 0.07, master, { lowpass: 420 }); },
   };
   api.debug = () => ({ started: api.started, state: ctx?.state, master: master?.gain.value, music: music?.gain.value, danger: danger?.gain.value, track: track.id, ducked, layers: Object.fromEntries(Object.entries(layers).map(([k, l]) => [k, +l.gain.gain.value.toFixed(2)])) });
   api.sfx = (name) => { if (!api.started || !SFX[name]) return; SFX[name](ctx.currentTime + 0.01); };
+
+  // ambience: a quiet bed under the music (e.g. 'leaves' rustle in the bush)
+  let ambNodes = null;
+  api.setAmbience = (kind) => {
+    if (!api.started) return;
+    if (ambNodes) {
+      const old = ambNodes; ambNodes = null;
+      old.out.gain.cancelScheduledValues(ctx.currentTime);
+      old.out.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      setTimeout(() => { try { old.src.stop(); } catch {} try { old.lfo.stop(); } catch {} old.filter.disconnect(); old.out.disconnect(); }, 700);
+    }
+    if (kind !== 'leaves') return;
+    const out = ctx.createGain(); out.gain.value = 0; out.connect(music);
+    const src = ctx.createBufferSource(); src.buffer = noiseBuffer(); src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3400; f.Q.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.45; const lfoG = ctx.createGain(); lfoG.gain.value = 0.03;
+    lfo.connect(lfoG); lfoG.connect(out.gain);
+    src.connect(f); f.connect(out); src.start(); lfo.start();
+    out.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
+    ambNodes = { out, src, filter: f, lfo };
+  };
   return api;
 }

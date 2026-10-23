@@ -7,8 +7,8 @@ test('noteFreq', () => {
   assert.ok(Math.abs(noteFreq('C4') - 261.63) < 0.01);
   assert.ok(Math.abs(noteFreq('F#3') - 185.0) < 0.01);
 });
-test('six tracks, patterns match step count, notes valid', () => {
-  assert.equal(TRACKS.length, 6);
+test('seven tracks, patterns match step count, notes valid', () => {
+  assert.equal(TRACKS.length, 7);
   for (const t of TRACKS) {
     for (const name of ['pluck', 'bass', 'chimes', 'melody2']) {
       const p = t.patterns[name]; assert.equal(p.length, t.steps, `${t.id}.${name}`);

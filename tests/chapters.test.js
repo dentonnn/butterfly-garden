@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS, getChapter } from '../src/chapters/index.js';
 
-test('three chapters, ids unique, getChapter falls back to spring', () => {
-  assert.deepEqual(CHAPTERS.map(c => c.id), ['spring', 'autumn', 'winter']);
-  assert.equal(getChapter('winter').id, 'winter');
+test('chapters, ids unique, getChapter falls back to spring, bush unlocks last', () => {
+  assert.deepEqual(CHAPTERS.map(c => c.id), ['spring', 'autumn', 'winter', 'bush']);
+  assert.equal(getChapter('bush').id, 'bush');
   assert.equal(getChapter('nope').id, 'spring');
 });
 
@@ -23,7 +23,7 @@ for (const ch of CHAPTERS) {
       if (m.open) { for (const id of m.open) assert.ok(ids.has(id)); for (const id of m.flowers) assert.ok(m.open.includes(id), `mission ${i} target ${id} must be open`); }
       assert.ok(Array.isArray(m.predators));
       for (const p of m.predators) {
-        assert.ok(['bulbul', 'dragonfly', 'sparrow', 'mantis', 'lizard', 'kite'].includes(p.type));
+        assert.ok(['bulbul', 'dragonfly', 'sparrow', 'mantis', 'lizard', 'kite', 'wasp'].includes(p.type));
         assert.ok(['pass', 'hunt', 'chase'].includes(p.mode)); assert.ok(p.leg >= 0 && p.leg <= 3, 'leg 0..3 (3 = flight home)');
         if (p.type === 'kite') { assert.equal(p.mode, 'chase'); assert.ok(p.holes.length >= 1); for (const id of p.holes) assert.ok(hollowIds.has(id), `${ch.id}: unknown hollow ${id}`); }
       }

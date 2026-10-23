@@ -81,6 +81,24 @@ export function makeDragonfly() {
   return { group, update(t) { const a = 0.35 * Math.sin(t * 2 * Math.PI * 12); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
 }
 
+export function makeWasp() {
+  const group = new THREE.Group();
+  const yellow = lambert(0xf2c23a), black = lambert(0x2a2415);
+  const body = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.5, 4, 6), yellow), 0.03); body.rotation.x = Math.PI / 2; group.add(body);
+  for (let i = 0; i < 4; i++) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 5, 12), black); band.position.z = 0.3 - i * 0.22; group.add(band); }
+  const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), black), 0.02); head.position.set(0, 0.05, 0.42); group.add(head);
+  const eyes = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), lambert(0x1a1408)); eyes.scale.set(1.6, 0.8, 1); eyes.position.set(0, 0.1, 0.5); group.add(eyes);
+  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 5), black); sting.rotation.x = -Math.PI / 2; sting.position.set(0, 0, -0.4); group.add(sting);
+  const wings = [];
+  const wmat = new THREE.MeshBasicMaterial({ color: 0xf8fcff, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.z = 0.05; group.add(pivot);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.16), wmat); w.rotation.x = -Math.PI / 2; w.position.x = s * 0.4; pivot.add(w);
+    wings.push({ pivot, side: s });
+  }
+  return { group, update(t) { const a = 0.4 * Math.sin(t * 2 * Math.PI * 14); for (const w of wings) w.pivot.rotation.z = -w.side * a; } };
+}
+
 export function makeKite() {
   const group = new THREE.Group();
   const brown = lambert(0x4a3220);

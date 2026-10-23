@@ -55,10 +55,12 @@ export function generateLayout(chapter, seed) {
   const onLeg = (leg, t, jitter = 2) => ({ x: +(leg.a.x + (leg.b.x - leg.a.x) * t + rand(-jitter, jitter)).toFixed(1), z: +(leg.a.z + (leg.b.z - leg.a.z) * t + rand(-jitter, jitter)).toFixed(1) });
 
   // hazards
+  const bush = chapter.biome === 'bush';
+  const hw = bush ? [2.2, 3.4] : [1.3, 1.7];
   const hazards = [];
   for (const h of chapter.hazards) {
-    if (h.type === 'web') { const p = onLeg(pickLeg(), rand(0.35, 0.65)); hazards.push({ ...h, ...p, y: +rand(1.3, 1.7).toFixed(2), rot: +rand(-Math.PI, Math.PI).toFixed(2) }); }
-    else if (h.type === 'branch') { const p = onLeg(pickLeg(), rand(0.35, 0.65)); hazards.push({ ...h, ...p, y: +rand(1.3, 1.7).toFixed(2), rot: +rand(-Math.PI, Math.PI).toFixed(2) }); }
+    if (h.type === 'web') { const p = onLeg(pickLeg(), rand(0.35, 0.65)); hazards.push({ ...h, ...p, y: +rand(hw[0], hw[1]).toFixed(2), rot: +rand(-Math.PI, Math.PI).toFixed(2) }); }
+    else if (h.type === 'branch') { const p = onLeg(pickLeg(), rand(0.35, 0.65)); hazards.push({ ...h, ...p, y: +rand(hw[0], hw[1]).toFixed(2), rot: +rand(-Math.PI, Math.PI).toFixed(2) }); }
     else if (h.type === 'rain') { const p = onLeg(pickLeg(), rand(0.4, 0.6), 1); hazards.push({ ...h, ...p }); }
   }
   const trunks = [];
@@ -67,7 +69,7 @@ export function generateLayout(chapter, seed) {
     const p = tryPlace(() => polar(ang(), rand(6, 16)), p => flowers.every(f => dist(p, f) >= 4) && gardenLegs.every(l => segDist(p, l.a, l.b) >= 2.5) && dist(p, pond) >= pond.r + 2 && trunks.every(t => dist(p, t) >= 5));
     if (p) trunks.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +rand(6, 9).toFixed(1) });
   }
-  for (const t of trunks) hazards.push({ type: 'trunk', x: t.x, z: t.z, r: +(t.h * 0.06).toFixed(2), top: +(t.h * 0.5).toFixed(1) });
+  for (const t of trunks) hazards.push({ type: 'trunk', x: t.x, z: t.z, r: +(t.h * (bush ? 0.16 : 0.06)).toFixed(2), top: +(t.h * (bush ? 2.2 : 0.5)).toFixed(1) });
   const hollowProto = chapter.hazards.filter(h => h.type === 'hollow');
   const hollowPositions = [];
   for (const m of chapter.missions) for (const p of m.predators) {

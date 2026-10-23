@@ -47,6 +47,10 @@ test('nearest leaf and onLeaf', () => {
   assert.equal(onLeaf({ x: 10.5, y: 1.2, z: 0.5 }, leaves[1]), true);
   assert.equal(onLeaf({ x: 10.5, y: 4, z: 0.5 }, leaves[1]), false);
   assert.equal(onLeaf({ x: 13, y: 1, z: 0 }, leaves[1]), false);
+  // macro leaves (the bush) widen the hide volume to match the visible leaf and its glow ring
+  assert.equal(onLeaf({ x: 13, y: 1, z: 0 }, leaves[1], 4, 2.6), true);
+  assert.equal(onLeaf({ x: 10.5, y: 1.2, z: 0.5 }, leaves[1], 4, 2.6), true);
+  assert.equal(onLeaf({ x: 10.5, y: 2.8, z: 0.5 }, leaves[1], 4, 2.6), false);
 });
 
 test('web trap: only direction changes count as wiggles', () => {

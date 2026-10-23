@@ -14,7 +14,14 @@ export function createVoice({ enabled = true, onDuck = () => {} } = {}) {
     play: (id) => {
       if (!el) { sched.ended(); return; }
       playing = true; onDuck(true);
-      loadManifest().then(() => { el.src = fileFor(id); return el.play(); }).catch(() => { if (!warned) { warned = true; console.warn(`[voice] missing or blocked clip: ${id} — run: node tools/build-voice.mjs`); } finish(); });
+      loadManifest().then(() => { el.src = fileFor(id); return el.play(); }).catch((err) => {
+        if (!warned) {
+          warned = true;
+          const why = err && err.name === 'NotAllowedError' ? 'autoplay blocked until the next click' : `cannot play ${id} — run: node tools/build-voice.mjs`;
+          console.warn(`[voice] ${why}`);
+        }
+        finish();
+      });
     },
   });
   function finish() { playing = false; sched.ended(); onDuck(false); }

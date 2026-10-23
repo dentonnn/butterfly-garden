@@ -21,9 +21,10 @@ for (const ch of CHAPTERS) {
       for (const l of g.leaves) for (const f of g.flowers) assert.ok(d(l, f) >= 3, 'leaf on a flower');
       const legs = [];
       for (const m of g.missions) { const pts = [home, ...m.flowers.map(id => byId[id]), home]; for (let i = 0; i < pts.length - 1; i++) legs.push([pts[i], pts[i + 1], m, i]); }
+      const [ylo, yhi] = ch.biome === 'bush' ? [2.2, 3.4] : [1.3, 1.7];
       for (const h of g.hazards) {
-        if (h.type === 'web' || h.type === 'branch') { assert.ok(legs.some(([a, b]) => segDist(h, a, b) <= 3.2), `${h.type} not on a leg`); assert.ok(h.y >= 1.3 && h.y <= 1.7); }
-        if (h.type === 'trunk') { for (const f of g.flowers) assert.ok(d(h, f) >= 4, 'trunk on a flower'); for (const [a, b] of legs.filter(([a, b]) => !a.meadow && !b.meadow)) assert.ok(segDist(h, a, b) >= 2.4, 'trunk blocking a leg'); }
+        if (h.type === 'web' || h.type === 'branch') { assert.ok(legs.some(([a, b]) => segDist(h, a, b) <= 3.2), `${h.type} not on a leg`); assert.ok(h.y >= ylo && h.y <= yhi); }
+        if (h.type === 'trunk') { const rr = ch.biome === 'bush' ? 1.6 : 0.6; for (const f of g.flowers) assert.ok(d(h, f) >= 4, 'trunk on a flower'); for (const [a, b] of legs.filter(([a, b]) => !a.meadow && !b.meadow)) assert.ok(segDist(h, a, b) >= 2.4, 'trunk blocking a leg'); assert.ok(h.r <= rr && h.top > (ch.biome === 'bush' ? 12 : 2), `${ch.id}/${seed}: trunk r ${h.r} top ${h.top}`); }
         assert.ok(h.type === 'hollow' || h.meadow || d(h, home) <= g.fenceRadius + 1, 'hazard outside the fence');
       }
       for (const m of g.missions) for (const p of m.predators) if (p.type === 'kite') {

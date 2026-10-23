@@ -1,4 +1,4 @@
-// Six generated music tracks. Notes are names so the tunes are easy to change. `_` is a rest.
+// Seven generated music tracks. Notes are names so the tunes are easy to change. `_` is a rest.
 const _ = null;
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 export function noteFreq(name) {
@@ -38,5 +38,10 @@ export const TRACKS = [
     bass:    ['A2', _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, 'E2', _, _, _, _, _, _, _, _, _, _, _, _, _, _, _],
     chimes:  ['E6', _, _, _, _, _, _, _, 'B6', _, _, _, _, _, _, _, _, _, _, _, 'A6', _, _, _, _, _, _, _, 'E6', _, _, _],
     melody2: [_, _, _, _, _, _, _, _, 'C4', _, _, _, 'B3', _, _, _, _, _, _, _, _, _, _, _, 'A3', _, _, _, _, _, _, _] } },
+  { id: 'bush', name: 'Under the Leaves', tempo: 78, steps: 32, pad: ['D3', 'A3', 'E4'], shaker: 'sparse', patterns: {
+    pluck:   ['D5', _, _, 'F5', _, _, _, _, 'A4', _, 'D5', _, _, _, _, _, 'F5', _, _, _, 'E5', _, _, _, 'A4', _, _, 'D5', _, _, _, _],
+    bass:    ['D2', _, _, _, _, _, _, _, 'A2', _, _, _, _, _, _, _, 'F2', _, _, _, _, _, _, _, 'C3', _, _, _, 'G2', _, _, _],
+    chimes:  ['D6', _, _, _, _, _, _, _, _, _, _, 'A5', _, _, _, _, _, _, 'F6', _, _, _, _, _, _, _, _, _, 'E5', _, _, _],
+    melody2: ['A4', _, _, _, 'D5', _, _, _, 'F5', _, _, _, 'D5', _, _, _, 'E5', _, _, _, 'C5', _, _, _, 'D5', _, _, _, _, _, 'A4', _] } },
 ];
 export function getTrack(id) { return TRACKS.find(t => t.id === id) ?? TRACKS[0]; }

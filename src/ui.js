@@ -45,7 +45,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const rangeVal = el('span', null, describeHelper(settings.helper)); slider.appendChild(rangeVal);
   title.appendChild(slider);
   const chRow = el('div', 'row'); title.appendChild(chRow);
-  const chapterButtons = (row) => { for (const c of chapters) { const b = el('button', 'small' + (c.id === chapter.id ? ' on' : ''), `${c.subtitle}${c.done ? ' ✓' : ''}`); b.onclick = () => onChapter(c.id); row.appendChild(b); } };
+  const chapterButtons = (row) => { for (const c of chapters) { const b = el('button', 'small' + (c.id === chapter.id ? ' on' : ''), `${c.locked ? '🔒 ' : ''}${c.subtitle}${c.done ? ' ✓' : ''}`); if (c.locked) b.title = 'Finish every season to open this'; b.onclick = () => onChapter(c.id); row.appendChild(b); } };
   chapterButtons(chRow);
   title.appendChild(el('div', 'keys', 'Arrows ← → turn · ↑ ↓ up and down · SHIFT faster · Z slower · SPACE fold wings and hide · ESC pause<br>or hold the mouse and drag, wheel for speed'));
   root.appendChild(title);
@@ -120,6 +120,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
       toastEl.innerHTML = `<b>${titleText}</b>${text}`; toastEl.hidden = false; toastEl.style.opacity = '1';
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; setTimeout(() => { toastEl.hidden = true; }, 400); }, ms);
     },
+    hideToast() { clearTimeout(toastTimer); toastEl.hidden = true; toastEl.style.opacity = '0'; },
     showBanner(kind, text) {
       if (!kind) { banner.hidden = true; return; }
       banner.hidden = false; banner.className = `banner ${kind}`; bannerText.textContent = text; bar.hidden = kind !== 'encounter';

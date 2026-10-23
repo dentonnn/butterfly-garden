@@ -29,6 +29,7 @@ export function drainTank(state, dt, chapter) {
   if (state.phase !== 'flying') return state;
   let rate = chapter?.drainRate ?? DRAIN_RATE;
   if (state.gifts.includes('fur')) rate *= 0.7;
+  if (state.gifts.includes('dew')) rate *= 0.75;
   if (state.gifts.includes('glide')) rate *= 0.8;
   return { ...state, tank: Math.max(0, state.tank - rate * dt) };
 }
@@ -46,7 +47,7 @@ export function landOnFlower(state, chapter, flowerId) {
   const m = currentMission(state, chapter);
   if (m.open && !m.open.includes(flowerId)) return { state, events: [{ type: 'closed-flower', flowerId }] };
   const expected = currentTargetId(state, chapter);
-  const fill = state.gifts.includes('bigsip') ? FILL_BIGSIP : FILL_BASE;
+  const fill = state.gifts.includes('bigsip') || state.gifts.includes('feast') ? FILL_BIGSIP : FILL_BASE;
   let next = { ...state, tank: Math.min(1, state.tank + fill) };
   events.push({ type: 'drink', flowerId, tank: next.tank });
   if (flowerId !== expected) { events.push({ type: 'wrong-flower', flowerId }); return { state: next, events }; }

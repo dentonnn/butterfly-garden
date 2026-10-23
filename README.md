@@ -1,6 +1,6 @@
 # Butterfly Garden
 
-A gentle 3D butterfly flight game for small pilots. Three chapters: Spring, Autumn, Winter (Summer, the caterpillar chapter, comes later).
+A gentle 3D butterfly flight game for small pilots. Every season — Spring, Autumn, Winter — plus a bonus chapter: Inside the Butterfly Bush.
 
 ## Run
 
@@ -17,7 +17,7 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 - Follow the dotted path to the lit flower. Drink from three flowers, fly home.
 - "Helper wings" on the title screen sets how much the butterfly flies itself.
 - ESC (or the ⏸ button) pauses: helper wings, sound volume and mute, next music track, chapter select, restart chapter.
-- Chapters: `?chapter=spring|autumn|winter` in the URL, or the chapter buttons on the title and pause screens. Progress is saved per chapter.
+- Chapters: `?chapter=spring|autumn|winter|bush` in the URL, or the chapter buttons on the title and pause screens. Progress is saved per chapter. The bonus chapter unlocks after all three seasons are done (the 🔒 button still lets you in).
 
 ## Chapters
 
@@ -26,8 +26,9 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 | Spring | the basics: three flowers, home, webs, rain, one gentle bird |
 | Autumn | wind pushes her sideways; some missions end at sunset (restart at dawn, nothing lost); dragonfly hunts over the pond; a mantis sits on a flower (fold up with SPACE); the last mission flies out through the hedge to a far meadow |
 | Winter | fill the pantry with five deliveries; nectar drains twice as fast; most flowers are closed (follow the beam); sparrow (short hide window) and a lizard in the grass (fly UP) |
+| The Bush (bonus) | a macro world inside a giant buddleia: the whole garden shrinks around her. Petal plateaux, giant stems you can see and bump into, three drinks per flight, nectar drains slower, but a wasp orbits her — it hunts in short bursts, so only the glowing leaf is safe (the roof of leaves hides her longer). Finish Spring, Autumn and Winter to unlock it; the menu shows it as 🔒 until then, but the button always works |
 
-Being caught in autumn and winter sends her back to the start of that flight minus a third of the tank. Every new predator gets one free pass before it can touch her.
+Being caught in autumn and winter sends her back to the start of that flight minus a third of the tank; the bush's wasp costs a third, like spring. Every new predator gets one free pass before it can touch her.
 
 ## Weather and terrain
 
@@ -47,7 +48,7 @@ Every chapter's garden is generated from a seed: flowers, hills, pond, trees, we
 
 ## Voice narration
 
-A narrator reads the story cards and tells her where to fly next, plus hints for webs, birds, the mantis, the lizard and the kite. Lines are pre-recorded clips in `voice/` made with the Mac's own voices:
+A narrator reads the story cards and tells her where to fly next, plus hints for webs, birds, the wasp, the mantis, the lizard and the kite. Lines are pre-recorded clips in `voice/` made with the Mac's own voices:
 
     node tools/build-voice.mjs --list          # which voices are installed (★ = natural sounding)
     node tools/build-voice.mjs                 # record every line with the best installed voice
@@ -59,7 +60,7 @@ The current narrator is Matilda (Enhanced). For another natural voice, download 
 
 ## Music
 
-Six generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
+Seven generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
 
 ## Test
 
@@ -81,4 +82,5 @@ Positions are metres from the centre of the garden; colours are hex numbers. `te
 - Batch 3 spec (speed & inertia, weather, terrain, kite): `docs/superpowers/specs/2026-09-05-flight-weather-terrain-kite-design.md`
 - Batch 4 spec (procedural layouts, voice narration): `docs/superpowers/specs/2026-09-05-procedural-layouts-voice-design.md`
 - Batch 5 spec (BotW art overhaul): `docs/superpowers/specs/2026-09-06-botw-art-overhaul-design.md`
+- Bush chapter spec: `docs/superpowers/specs/2026-10-22-bush-chapter-design.md`
 - Plans: `docs/superpowers/plans/`

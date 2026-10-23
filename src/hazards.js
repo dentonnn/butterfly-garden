@@ -92,7 +92,7 @@ export function nearestLeaf(b, leaves) {
   for (const l of leaves) { const d = Math.hypot(b.x - l.x, b.z - l.z); if (d < bd) { bd = d; best = l; } }
   return best;
 }
-export function onLeaf(b, leaf) { return !!leaf && Math.hypot(b.x - leaf.x, b.z - leaf.z) < 1.6 && b.y < 2.2; }
+export function onLeaf(b, leaf, radius = 1.6, height = 2.2) { return !!leaf && Math.hypot(b.x - leaf.x, b.z - leaf.z) < radius && b.y < height; }
 
 export function createWebTrap() { return { wiggles: 0, lastDir: 0 }; }
 export function wiggle(trap, turn) {

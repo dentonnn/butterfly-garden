@@ -82,7 +82,8 @@ export function step(b, input, target, dt, opts = {}) {
 
   // --- forward speed eases toward cruise × input × environment; folding stops instantly (she has landed)
   const mul = speedTarget(input?.speed) * (b.speedMul ?? 1) * (b.tired ? 0.6 : 1);
-  const speed = folded ? 0 : ease(b.speed ?? RATES.speed, RATES.speed * mul, dt, RATES.tauSpeed);
+  const cruise = opts.cruise ?? RATES.speed;
+  const speed = folded ? 0 : ease(b.speed ?? cruise, cruise * mul, dt, RATES.tauSpeed);
   const f = forward(heading);
   let x = b.x + f.x * speed * dt, z = b.z + f.z * speed * dt;
   if (opts.wind && !folded) { const wm = opts.windMul ?? 1; x += opts.wind.x * wm * dt; z += opts.wind.z * wm * dt; }

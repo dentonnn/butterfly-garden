@@ -140,6 +140,15 @@ test('drain rate honours chapter override and the fur/glide gifts', () => {
   g = drainTank(g, 1, ch); assert.ok(Math.abs(g.tank - (TANK_START - 0.024 * 0.7 * 0.8)) < 1e-9);
 });
 
+test('dew gift slows the drain and feast fills half a tank', () => {
+  const ch = { ...spring, drainRate: 0.024 };
+  let d = { ...beginFlight(createMissionState()), gifts: ['dew', 'fur'] };
+  d = drainTank(d, 1, ch); assert.ok(Math.abs(d.tank - (TANK_START - 0.024 * 0.7 * 0.75)) < 1e-9);
+  let s = beginFlight(createMissionState()); s = { ...s, gifts: ['feast'], tank: 0 };
+  const r = landOnFlower(s, spring, 'hibiscus'); // wrong flower still drinks
+  assert.ok(Math.abs(r.state.tank - FILL_BIGSIP) < 1e-9);
+});
+
 test('closed flowers refuse landing', () => {
   const ch = { ...spring, missions: [{ ...spring.missions[0], open: ['hibiscus'] }] };
   const s = beginFlight(createMissionState());
