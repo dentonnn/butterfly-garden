@@ -10,6 +10,32 @@ import { groundHeight } from '../src/terrain.js';
 
 const lay = () => generateLayout(getChapter('bush'), 7);
 
+test('the bush hide marker hugs the 4.2 m safe radius and never grows', () => {
+  const fake2d = new Proxy({}, { get: () => () => {} });
+  globalThis.document = { createElement: () => ({ width: 64, height: 64, getContext: () => fake2d, style: {} }) };
+  const chapter = lay();
+  const g = buildGarden(new THREE.Scene(), chapter);
+  assert.equal(g.leafMeshes.length, chapter.leaves.length);
+  for (const m of g.leafMeshes) {
+    const outer = () => m.glow.geometry.parameters.outerRadius * m.glow.scale.x;
+    const inner = () => m.glow.geometry.parameters.innerRadius * m.glow.scale.x;
+    assert.ok(Math.abs(outer() - chapter.hideRadius) < 1e-6, `outer ${outer()} vs hide radius ${chapter.hideRadius}`);
+    assert.ok(Math.abs(inner() - 0.85 * chapter.hideRadius) < 1e-6, `inner ${inner()}`);
+    // the marker only animates while it is shown, so switch the glow on before sampling phases
+    g.setLeafGlow(m.data);
+    const opacities = new Set();
+    for (const t of [0, 0.26, 0.52, 1.3]) {
+      g.update(1 / 60, t);
+      assert.equal(m.glow.scale.x, 1, `marker was scaled to ${m.glow.scale.x} at t=${t}`);
+      assert.ok(outer() <= chapter.hideRadius + 1e-6, `marker grew to ${outer()} at t=${t}`);
+      assert.ok(inner() <= chapter.hideRadius + 1e-6, `marker inner grew to ${inner()} at t=${t}`);
+      assert.ok(m.glow.material.opacity >= 0.4 && m.glow.material.opacity <= 0.8, `opacity ${m.glow.material.opacity}`);
+      opacities.add(+m.glow.material.opacity.toFixed(3));
+    }
+    assert.ok(opacities.size > 1, 'the marker pulse is dead: opacity never changed across phases');
+  }
+});
+
 test('every bush occluder is fadeable and keeps an outline we can hide', () => {
   const chapter = lay();
   const bu = buildBush(new THREE.Scene(), chapter, bushProps(chapter), paletteFor(chapter));

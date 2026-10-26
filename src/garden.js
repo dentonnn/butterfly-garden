@@ -113,12 +113,18 @@ function makeRain(h, gy = 0) {
   return { group: g, drops };
 }
 
-function makeLeaf(l, gy = 0, sc = 1) {
+function makeLeaf(l, gy = 0, sc = 1, hideRadius = null) {
   const g = new THREE.Group(); g.position.set(l.x, gy, l.z);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * sc, 0.07 * sc, 0.9 * sc, 5), lambert(DARK_GREEN)); stem.position.y = 0.45 * sc; g.add(stem);
   const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.0 * sc, 8, 6), lambert(0x6fc25a)); leaf.scale.set(1.2, 0.08, 1.9); leaf.position.y = 0.95 * sc; g.add(leaf);
-  const glow = new THREE.Mesh(new THREE.RingGeometry(1.4 * sc, 1.9 * sc, 32), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  // An explicit hide radius means the marker IS the safe boundary: inner ring just inside it,
+  // outer ring exactly on it, and no scale pulse (a pulse would grow the safe-looking area).
+  const glow = new THREE.Mesh(hideRadius
+    ? new THREE.RingGeometry(0.85 * hideRadius, hideRadius, 32)
+    : new THREE.RingGeometry(1.4 * sc, 1.9 * sc, 32),
+  new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; glow.visible = false; g.add(glow);
+  if (hideRadius) glow.userData.fixedMarker = true;
   return { mesh: g, glow, data: l };
 }
 
@@ -249,7 +255,7 @@ export function buildGarden(scene, chapter) {
 
   const flowers = new Map();
   for (const f of chapter.flowers) { const st = makeFlowerStation(f, gy(f.x, f.z), floral); scene.add(st.group); flowers.set(f.id, st); }
-  const leafMeshes = chapter.leaves.map(l => { const m = makeLeaf(l, gy(l.x, l.z), chapter.leafScale ?? 1); scene.add(m.mesh); return m; });
+  const leafMeshes = chapter.leaves.map(l => { const m = makeLeaf(l, gy(l.x, l.z), chapter.leafScale ?? 1, chapter.hideRadius ?? null); scene.add(m.mesh); return m; });
   const rains = [];
   const hazardMeshes = [];
   for (const h of chapter.hazards) {
@@ -345,7 +351,10 @@ export function buildGarden(scene, chapter) {
       for (const r of rains) { const p = r.drops.geometry.attributes.position; for (let i = 1; i < p.count * 3; i += 3) { p.array[i] -= 7 * dt; if (p.array[i] < 0) p.array[i] += 9; } p.needsUpdate = true; }
       for (const [fid, st] of flowers) if (fid === target) { st.beam.material.opacity = 0.12 + 0.06 * Math.sin(t * 3); st.ring.scale.setScalar(1 + 0.08 * Math.sin(t * 4)); }
       if (homeGlow.visible) homeGlow.scale.setScalar(1 + 0.06 * Math.sin(t * 4));
-      for (const m of leafMeshes) if (m.glow.visible) m.glow.scale.setScalar(1 + 0.15 * Math.sin(t * 6));
+      for (const m of leafMeshes) if (m.glow.visible) {
+        if (m.glow.userData.fixedMarker) m.glow.material.opacity = 0.6 + 0.2 * Math.sin(t * 6);
+        else m.glow.scale.setScalar(1 + 0.15 * Math.sin(t * 6));
+      }
       for (const c of clouds) { c.position.x += dt * 0.4; if (c.position.x > 70) c.position.x = -70; }
       if (swirl.visible) swirl.rotation.y += dt * 0.8;
       for (const th of thermalSparks) { const p = th.pts.geometry.attributes.position; for (let i = 1; i < p.count * 3; i += 3) { p.array[i] += 1.2 * dt; if (p.array[i] > th.base + 5) p.array[i] = th.base; } p.needsUpdate = true; }

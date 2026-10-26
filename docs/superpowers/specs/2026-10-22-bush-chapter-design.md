@@ -71,9 +71,12 @@ shaker 'sparse'; needs pluck/bass/chimes/melody2 arrays of 32. Chapter tracks:
 ## Pure props helper (`src/bush.js`)
 `bushProps(chapter)` — seeded `mulberry32(chapter.seed*977+13)` — returns
 `{near, canopy, shafts, dew}`. buildBush(chapter, props) returns
-`{update(dt,t), reward(effect)}`. Corridor test over 20 seeds asserts near props
+`{update(dt,t), reward(effect)}`. Corridor test over 50 seeds asserts near props
 ≥2.2 m from every mission leg, near y 1.0–6.0, canopy y ≥9. Canopy (≥8 m up)
-NOT occluders; only near-field petals/leaves/stems join `fadeOccluders`.
+NOT occluders; only near-field petals/leaves/stems join `fadeOccluders`. Sampled
+camera views (2026-10-23 review, seeds 7 and 177, flower heights and a climb to the
+6 m ceiling) found no reproducible canopy obstruction of the hero, so the exclusion
+stands; see `docs/reviews/2026-10-23-bush-remediation-validation.md`.
 Outlines on macro props use world-space thickness 0.08–0.1.
 
 ## garden.js gating (lines verified)

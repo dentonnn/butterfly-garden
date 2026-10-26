@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cameraView } from '../src/camera.js';
+
+const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+const LEGACY = { normal: { dist: 6, height: 2.6, look: 3 }, hidden: { dist: 3, height: 1.2, look: 3 }, chase: { dist: 8, height: 3.5, look: 3 } };
+
+test('a chapter with no camera overrides keeps the legacy targets in every mode', () => {
+  for (const mode of ['normal', 'hidden', 'chase']) {
+    const v = cameraView({}, mode);
+    near(v.dist, LEGACY[mode].dist, `${mode} dist`);
+    near(v.height, LEGACY[mode].height, `${mode} height`);
+    near(v.look, LEGACY[mode].look, `${mode} look`);
+  }
+});
+
+test('no arguments means the normal default view', () => {
+  const v = cameraView();
+  assert.deepEqual(v, { dist: 6, height: 2.6, look: 3 });
+});
+
+test('the bush keeps its own normal view and scales the other modes from it', () => {
+  const bush = { dist: 5.2, height: 2.2, look: 2.6 };
+  assert.deepEqual(cameraView(bush, 'normal'), { dist: 5.2, height: 2.2, look: 2.6 });
+  near(cameraView(bush, 'hidden').dist, 5.2 * 0.5, 'hidden dist');
+  near(cameraView(bush, 'hidden').height, 2.2 * (1.2 / 2.6), 'hidden height');
+  near(cameraView(bush, 'hidden').look, 2.6, 'hidden look');
+  near(cameraView(bush, 'chase').dist, 5.2 * (8 / 6), 'chase dist');
+  near(cameraView(bush, 'chase').height, 2.2 * (3.5 / 2.6), 'chase height');
+  near(cameraView(bush, 'chase').look, 2.6, 'chase look');
+});
+
+test('partial overrides fall back to the legacy base for missing fields', () => {
+  assert.deepEqual(cameraView({ dist: 7 }, 'normal'), { dist: 7, height: 2.6, look: 3 });
+  near(cameraView({ dist: 7 }, 'chase').dist, 7 * (8 / 6), 'chase dist');
+  near(cameraView({ height: 3.9 }, 'hidden').height, 3.9 * (1.2 / 2.6), 'hidden height');
+  near(cameraView({ height: 3.9 }, 'hidden').dist, 3, 'hidden dist stays legacy');
+  assert.equal(cameraView({}, 'nonsense').dist, 6, 'an unknown mode behaves like normal');
+});

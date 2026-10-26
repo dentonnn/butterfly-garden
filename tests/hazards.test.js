@@ -51,6 +51,10 @@ test('nearest leaf and onLeaf', () => {
   assert.equal(onLeaf({ x: 13, y: 1, z: 0 }, leaves[1], 4, 2.6), true);
   assert.equal(onLeaf({ x: 10.5, y: 1.2, z: 0.5 }, leaves[1], 4, 2.6), true);
   assert.equal(onLeaf({ x: 10.5, y: 2.8, z: 0.5 }, leaves[1], 4, 2.6), false);
+  // the bush boundary is the interior of the 4.2 m marker, at the 2.6 m height limit
+  assert.equal(onLeaf({ x: 14.19, y: 1, z: 0 }, leaves[1], 4.2, 2.6), true);
+  assert.equal(onLeaf({ x: 14.21, y: 1, z: 0 }, leaves[1], 4.2, 2.6), false);
+  assert.equal(onLeaf({ x: 10.5, y: 2.61, z: 0.5 }, leaves[1], 4.2, 2.6), false);
 });
 
 test('web trap: only direction changes count as wiggles', () => {

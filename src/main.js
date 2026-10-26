@@ -14,6 +14,7 @@ import { generateLayout } from './layout.js';
 import { createVoice } from './voice.js';
 import { createPost } from './style.js';
 import { normalizeSave } from './save.js';
+import { cameraView } from './camera.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -193,8 +194,9 @@ function setupMission() {
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries, layers: ms.layers, pantry: ms.pantry, done: ms.phase === 'chapter-done', rewards: appliedRewards })); } catch {} }
 function load() {
   try {
-    const s = normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); if (!s) return false;
-    ms = { ...M.createMissionState(), ...s };
+    const s = normalizeSave(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), chapter.missions.length); if (!s) return false;
+    // only mission progress becomes mission state; rewards are replay metadata, applied separately
+    ms = { ...M.createMissionState(), missionIndex: s.missionIndex, gifts: s.gifts, discoveries: s.discoveries, layers: s.layers, pantry: s.pantry };
     for (const r of s.rewards) applyReward(r, true);
     return true;
   } catch { return false; }
@@ -498,15 +500,13 @@ function animate(dt) {
     else { const u = clamp(chase.t / CHASE_RESOLVE, 0, 1); kp = chase.result === 'escaped' ? new THREE.Vector3(b.x - f.x * (chase.gap + u * 10), b.y + 2 + u * 14, b.z - f.z * (chase.gap + u * 10)) : new THREE.Vector3(b.x + f.x * u * 12, b.y + 1 + u * 10, b.z + f.z * u * 12); }
     kite.group.position.copy(kp); kite.group.lookAt(new THREE.Vector3(b.x, b.y, b.z)); kite.update(time); garden.setShadow(chase.phase === 'done' ? null : kp);
   }
-  const camV = chapter.camera ?? {};
-  const baseDist = camV.dist ?? 6, baseHeight = camV.height ?? 2.6, baseLook = camV.look ?? 3;
   const close = enc && enc.phase === 'resolved' && enc.result === 'hidden';
   const chasing = chase && chase.phase === 'chasing';
-  const dist = close ? baseDist * 0.5 : chasing ? baseDist * 1.55 : baseDist, height = close ? baseHeight * 0.46 : chasing ? baseHeight * 1.35 : baseHeight;
-  const desired = new THREE.Vector3(b.x - f.x * dist, b.y + height, b.z - f.z * dist);
+  const view = cameraView(chapter.camera ?? {}, close ? 'hidden' : chasing ? 'chase' : 'normal');
+  const desired = new THREE.Vector3(b.x - f.x * view.dist, b.y + view.height, b.z - f.z * view.dist);
   const a = 1 - Math.exp(-dt * 3.5);
   camera.position.lerp(desired, a);
-  camLook.lerp(new THREE.Vector3(b.x + f.x * baseLook, b.y + 0.3, b.z + f.z * baseLook), a);
+  camLook.lerp(new THREE.Vector3(b.x + f.x * view.look, b.y + 0.3, b.z + f.z * view.look), a);
   camera.lookAt(camLook);
   garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
   garden.setViewer(camera.position);
@@ -530,7 +530,7 @@ ui.showTitle({ canContinue });
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.
-window.__bgScene = () => scene; window.__bgCamera = () => camera; window.__bgKeys = () => [...keys];
+window.__bgScene = () => scene; window.__bgCamera = () => camera; window.__bgKeys = () => [...keys]; window.__bgGarden = () => garden;
 window.__bgHide = () => { const rel = { x: b.x, y: b.y - gy(b.x, b.z), z: b.z }; return { relY: +rel.y.toFixed(2), folded: !!b.folded, onLeaf: !!onLeaf(rel, encLeaf, HIDE_RADIUS, HIDE_HEIGHT), leaf: encLeaf ? { x: encLeaf.x, z: encLeaf.z, d: +Math.hypot(b.x - encLeaf.x, b.z - encLeaf.z).toFixed(2) } : null }; };
 window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, speech: voice.state, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };

@@ -99,7 +99,8 @@ export function buildBush(scene, chapter, props, pal = paletteFor(chapter)) {
     }
   }
 
-  // canopy overhead: NOT occluders (they are far above the flight space)
+  // canopy overhead: NOT occluders. Sampled views found no reproducible obstruction, so the
+  // spec's exclusion stands (see docs/reviews/2026-10-23-bush-remediation-validation.md).
   const canopyG = new THREE.Group(); scene.add(canopyG);
   props.canopy.forEach((p, i) => {
     const c = new THREE.Mesh(new THREE.IcosahedronGeometry(p.r, 1), toon(i % 2 ? pal.canopy[1] : pal.canopy[0], { transparent: true, opacity: 0.94, fog: true }));
@@ -148,7 +149,7 @@ export function buildBush(scene, chapter, props, pal = paletteFor(chapter)) {
       else { const r = s.baseZ + Math.sin(t * 0.9 + s.phase) * s.amp; s.mesh.rotation.z = r; if (s.wobble) s.mesh.rotation.x = Math.sin(t * 0.7 + s.phase) * s.amp; }
     }
     if (shaftsG.visible) { const o = 0.1 + 0.04 * Math.sin(t * 1.4); for (const m of shaftMatRefs) if (m.opacity !== o) m.opacity = o; }
-    if (pollenG.visible) { const p = pollenGeo.attributes.position; for (let i = 1; i < p.count * 3; i += 3) { let y = p.getY(i) + 0.35 * dt; if (y > (props.sparkles[(i - 1) / 3 | 0]?.y ?? y) + 1.2) y -= 1.2; p.setY(i, y); } p.needsUpdate = true; pollenMat.opacity = 0.7 + 0.25 * Math.sin(t * 3); }
+    if (pollenG.visible) { const p = pollenGeo.attributes.position; for (let i = 0; i < p.count; i++) { const base = props.sparkles[i]?.y ?? p.getY(i); let y = p.getY(i) + 0.35 * dt; if (y > base + 1.2) y -= 1.2; p.setY(i, y); } p.needsUpdate = true; pollenMat.opacity = 0.7 + 0.25 * Math.sin(t * 3); }
     if (lookoutG.visible) lookoutG.children[0].scale.setScalar(1 + 0.1 * Math.sin(t * 4));
   }
 

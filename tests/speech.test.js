@@ -9,6 +9,28 @@ test('priorities', () => {
   assert.equal(priorityOf('fact:spring:lantana'), 2); assert.equal(priorityOf('gust'), 3); assert.equal(priorityOf('unknown'), 2);
 });
 
+test('the wasp warning and its outcome are urgent, like the bird', () => {
+  assert.equal(priorityOf('wasp'), 0);
+  assert.equal(priorityOf('oof-wasp'), 0);
+  assert.equal(priorityOf('unknown'), 2, 'unknown ids still default to teaching');
+});
+
+test('a wasp warning waits for the current sentence, drops a held hint, and precedes queued story', () => {
+  const r = rig();
+  r.s.request('card:bush:1');
+  r.s.request('goto:bush:salvia');
+  r.s.request('fact:bush:salvia');
+  r.s.request('wasp');
+  assert.equal(r.played.length, 1, 'the current story line keeps playing');
+  assert.equal(r.played[0][0], 'card:bush:1');
+  assert.equal(r.s.state.held, null, 'the waiting hint is dropped');
+  assert.deepEqual(r.s.state.queue, ['wasp', 'goto:bush:salvia']);
+  r.at(4); r.s.ended(); r.at(4 + GAP);
+  assert.equal(r.played.at(-1)[0], 'wasp', 'the warning plays first, after the sentence and the gap');
+  r.at(6); r.s.ended(); r.at(6 + GAP);
+  assert.equal(r.played.at(-1)[0], 'goto:bush:salvia', 'the queued story line still plays afterwards');
+});
+
 test('one line at a time: a story line waits for the current one to end plus a gap', () => {
   const r = rig(); r.s.request('intro:spring'); r.s.request('card:spring:0');
   assert.deepEqual(r.played.map(p => p[0]), ['intro:spring']);

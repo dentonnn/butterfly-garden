@@ -68,7 +68,7 @@ Seven generated tracks in `src/music/tracks.js` (note names, easy to change). Ea
 
 The simulation modules (`src/flight.js`, `src/missions.js`, `src/hazards.js`) are pure and unit-tested.
 Rendering, sound and UI are checked by playing. In the browser console, `__bg()` returns the live game
-state, `__bgJump(n)` skips to mission `n` (0-based), `__bgTeleport(x, y, z, heading)`, `__bgTank(v)`, `__bgSunset(seconds)` and `__bgWeather(patch)` set up situations for play-testing.
+state, `__bgJump(n)` skips to mission `n` (0-based), `__bgTeleport(x, y, z, heading)`, `__bgTank(v)`, `__bgSunset(seconds)` and `__bgWeather(patch)` set up situations for play-testing, and `__bgGarden()` returns the garden (fade list, occlusion) for measurements.
 
 ## Add a chapter
 
