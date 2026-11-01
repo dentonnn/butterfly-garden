@@ -44,7 +44,6 @@ function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringif
 const settings = loadSettings();
 let helperK = settings.helper;
 const stats = createStats({ chapter: chapter.id, seed, enabled: settings.learning !== false });
-const stallTracker = makeStallTracker({ now: () => time });
 function chapterDone(id) { try { return !!JSON.parse(localStorage.getItem(`butterfly-garden.${id}`) || 'null')?.done; } catch { return false; } }
 const doneMap = { spring: chapterDone('spring'), autumn: chapterDone('autumn'), winter: chapterDone('winter') };
 const chapterList = CHAPTERS.map(c => ({ id: c.id, subtitle: c.subtitle ?? c.id, done: chapterDone(c.id), locked: !isChapterUnlocked(c.id, doneMap) }));
@@ -94,6 +93,7 @@ let enc = null, encLeaf = null, encHandled = false, encType = null;
 let birdPrev = new THREE.Vector3();
 let tumble = 0;
 let time = 0, last = performance.now();
+const stallTracker = makeStallTracker();
 let lastShiver = -99, lastThud = -99, flightStart = 0;
 let friendMode = 'home', friendT = 0;
 let appliedRewards = [];

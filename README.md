@@ -17,6 +17,7 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 - Follow the dotted path to the lit flower. Drink from three flowers, fly home.
 - "Helper wings" on the title screen sets how much the butterfly flies itself.
 - ESC (or the ⏸ button) pauses: helper wings, sound volume and mute, next music track, chapter select, restart chapter.
+- The camera shortens its boom when a leaf or tree gets between you and her, and fades whatever still blocks the view, so she is never hidden for long.
 - Chapters: `?chapter=spring|autumn|winter|bush` in the URL, or the chapter buttons on the title and pause screens. Progress is saved per chapter. The bonus chapter unlocks after all three seasons are done (the 🔒 button still lets you in).
 
 ## Chapters
@@ -48,19 +49,28 @@ Every chapter's garden is generated from a seed: flowers, hills, pond, trees, we
 
 ## Voice narration
 
-A narrator reads the story cards and tells her where to fly next, plus hints for webs, birds, the wasp, the mantis, the lizard and the kite. Lines are pre-recorded clips in `voice/` made with the Mac's own voices:
+A narrator reads the story cards and tells her where to fly next, plus hints for webs, birds, the wasp, the mantis, the lizard and the kite. Lines are pre-recorded clips in `voice/`. The default recorder is Kokoro, a small open-source neural voice that runs locally:
+
+    node tools/export-lines.mjs                                    # write voice/lines.json from the catalogue
+    uv run --with kokoro-onnx --with soundfile tools/build-voice-kokoro.py
+    ... --voice af_bella --speed 0.92 --force --list               # other voices, pace, force
+
+The old Mac `say` recorder is still there as an offline fallback:
 
     node tools/build-voice.mjs --list          # which voices are installed (★ = natural sounding)
     node tools/build-voice.mjs                 # record every line with the best installed voice
-    node tools/build-voice.mjs --voice "Ava (Premium)"
 
 Lines never overlap: a sentence always finishes, then a short pause. A priority hierarchy (`src/speech.js`) decides what plays: **urgent** (a bird, the mantis, the kite, caught, nightfall) jumps to the front; **story** (cards, rewards, where to fly next, gifts) always plays, in order; **teaching** (facts, hints) plays into silence or waits up to ten seconds; **ambient** (weather remarks, control tips) only into silence, and never more than one every eight seconds.
 
-The current narrator is Matilda (Enhanced). For another natural voice, download a Premium or Enhanced voice first: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices (Ava, Zoe, or Samantha Enhanced), then re-run the command. Only changed lines are re-recorded. Toggle narration in the pause menu.
+Only changed lines are re-recorded: the manifest stores a hash of each line's text. Toggle narration in the pause menu.
 
 ## Music
 
 Seven generated tracks in `src/music/tracks.js` (note names, easy to change). Each chapter rotates through its list one track per mission; flower gifts add instrument layers on top of whichever track is playing.
+
+## Learning data
+
+The pause menu records where play gets stuck — camera-blocked seconds, restarts and their causes, time to each landing, stalls that are *no progress* rather than hands off the keys — into `butterfly-garden.stats` in this browser only. Nothing leaves the machine. **Copy report** puts a plain-text summary on the clipboard; **Learning data: Off** stops recording and clears it. In the console, `__bgStats().report()` shows the same thing.
 
 ## Test
 

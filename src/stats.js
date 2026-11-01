@@ -76,10 +76,12 @@ export function createStats({ chapter, seed = 0, now = () => Date.now() / 1000, 
 
 // A stall is no progress toward the target, not hands off the keys: helper wings
 // fly her forward on their own, so "no keydown" fires constantly and means nothing.
-export function makeStallTracker({ now = () => Date.now() / 1000, window = 8, progress = 0.5 } = {}) {
-  let best = Infinity, lastProgress = now(), fired = lastProgress;
+export function makeStallTracker({ window = 8, progress = 0.5 } = {}) {
+  // lazy: main.js creates this before its game clock exists, so never read a clock at construction
+  let best = Infinity, lastProgress = null, fired = -Infinity;
   return {
     update({ time, distance, flying }) {
+      if (lastProgress === null) { lastProgress = time; fired = time; }
       if (!flying) { best = Infinity; lastProgress = time; return false; }
       if (distance < best - progress) { best = distance; lastProgress = time; return false; }
       if (time - lastProgress >= window && time - fired >= window) { fired = time; lastProgress = time; best = distance; return true; }

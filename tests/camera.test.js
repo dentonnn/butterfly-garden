@@ -49,8 +49,8 @@ test('a blocker shortens the boom to just in front of it', () => {
 });
 
 test('the boom never comes closer than the floor', () => {
-  near(boomFactor(6, 1), 1.6 / 6, 'floor at 1.6 m');
-  near(boomFactor(6, 0.2), 1.6 / 6, 'a hit inside the floor still clamps');
+  near(boomFactor(6, 1), 2.8 / 6, 'floor at 2.8 m');
+  near(boomFactor(6, 0.2), 2.8 / 6, 'a hit inside the floor still clamps');
 });
 
 test('a mode floor wins over a closer geometric clamp', () => {
@@ -58,9 +58,9 @@ test('a mode floor wins over a closer geometric clamp', () => {
   assert.equal(boomFactor(6, 4, { margin: 0 }), 4 / 6);
 });
 
-test('mode floors: normal and hidden keep 1.6 m, chase may come to three quarters', () => {
-  assert.equal(modeFloor('normal', 6), 1.6);
-  assert.equal(modeFloor('hidden', 3), 1.6);
+test('mode floors: normal and hidden keep 2.8 m, chase may come to three quarters', () => {
+  assert.equal(modeFloor('normal', 6), 2.8);
+  assert.equal(modeFloor('hidden', 3), 2.8);
   near(modeFloor('chase', 8), 6, 'chase floor');
   near(modeFloor('chase', 5.2 * (8 / 6)), 0.75 * 5.2 * (8 / 6), 'bush chase floor');
 });

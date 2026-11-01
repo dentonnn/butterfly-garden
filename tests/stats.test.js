@@ -101,3 +101,8 @@ test('cards and landings reset the stall clock', () => {
   c.advance(1); tr.update({ time: c.now(), distance: 30, speed: 2, flying: false });
   c.advance(1); assert.equal(tr.update({ time: c.now(), distance: 30, speed: 2, flying: true }), false, 'a pause resets the clock');
 });
+
+test('the stall tracker does not call now() until its first update', () => {
+  const boom = () => { throw new Error('now() ran before the game clock existed'); };
+  assert.doesNotThrow(() => makeStallTracker({ now: boom }), 'construction must be lazy');
+});

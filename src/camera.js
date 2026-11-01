@@ -17,7 +17,7 @@ export function cameraView(camera = {}, mode = 'normal') {
 
 // How much of the desired boom survives when something blocks the view.
 // A factor scales dist, height and look together so the butterfly keeps its place in frame.
-export function boomFactor(desiredLength, hitDistance, { floor = 1.6, margin = 0.6, minFactor = 0 } = {}) {
+export function boomFactor(desiredLength, hitDistance, { floor = 2.8, margin = 0.6, minFactor = 0 } = {}) {
   if (!(desiredLength > 0)) return 1;
   if (!Number.isFinite(hitDistance) || hitDistance >= desiredLength) return 1;
   const clear = (hitDistance - margin) / desiredLength;
@@ -29,5 +29,5 @@ export function boomFactor(desiredLength, hitDistance, { floor = 1.6, margin = 0
 // `dist` is the mode's own desired distance (already scaled by cameraView).
 export function modeFloor(mode, dist) {
   if (mode === 'chase') return 0.75 * dist;
-  return 1.6;
+  return 2.8;
 }
