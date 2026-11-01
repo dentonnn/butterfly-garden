@@ -24,7 +24,7 @@ function savedSeed() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)
 const seed = savedSeed() ?? ((Date.now() % 1000000) + 1);
 const chapter = generateLayout(baseChapter, seed);
 const SETTINGS_KEY = 'butterfly-garden.settings';
-const HIDE_FACT = 'Folded wings show the brown underside, so a hunter thinks she is a leaf.';
+const HIDE_FACT = 'Folded wings look just like a leaf.';
 const HIDE_FACTS = { fold: 'She folded up like a leaf and the mantis lost sight of her.', climb: 'Lizards cannot jump. Up high she is safe.', leaf: HIDE_FACT };
 const LEAF_TYPES = ['bulbul', 'dragonfly', 'sparrow', 'wasp'];
 const HIDE_RADIUS = chapter.hideRadius ?? 1.6;
@@ -290,14 +290,14 @@ function nightFall() {
   ms = M.restartMission(ms); clearEncounter();
   b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
   sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); trap = null; clearChase(); weather = setBaseWind(weather, null);
-  cardStage = 'reward'; paused = true; ui.showBanner(null); ui.showCard('The night turned cold. Let\'s try again in the morning.', 'Morning'); L('night', { interrupt: true });
+  cardStage = 'reward'; paused = true; ui.showBanner(null); ui.showCard('Too cold! Let us sleep and try tomorrow.', 'Morning'); L('night', { interrupt: true });
 }
 
 // ---------- predator encounter
 function clearChase() { chase = null; kite.group.visible = false; garden.setHollowGlow(null); }
 function resolveChase(result) {
   if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); L('escaped', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
-  else { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); L('caught', { interrupt: true }); }
+  else { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); say('Caught!', 'The kite caught up! Hold shift and fly through the hole.', 5000); L('caught', { interrupt: true }); }
 }
 function stepChaseFrame(dt) {
   const holeId = chase.holes[chase.holeIndex];
@@ -358,7 +358,7 @@ function applyPredatorCost() {
 function resolveEncounter(result) {
   const ht = enc.hideType;
   if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); L('hidden', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); ui.setDiscoveries(ms.discoveries); }
-  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); L(encType === 'wasp' ? 'oof-wasp' : 'oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Next time, fold up quickly!' : encType === 'lizard' ? 'The lizard snapped at you. Next time, fly up high!' : encType === 'wasp' ? 'The wasp bumped you and spilled some nectar. Next time, hide on the leaf!' : 'The bird bumped you and spilled some nectar. Next time, hide on the leaf!', 5000); }
+  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); L(encType === 'wasp' ? 'oof-wasp' : 'oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Fold up quicker!' : encType === 'lizard' ? 'The lizard snapped. Fly up high next time!' : encType === 'wasp' ? 'The wasp bumped you. Hide on the leaf next time!' : 'The bird bumped you. Hide on the leaf next time!', 5000); }
   else { audio.sfx('pass'); L('phew', { interrupt: true }); say('Phew', ht === 'fold' ? 'The mantis missed. Next time, press SPACE to fold up.' : ht === 'climb' ? 'The lizard missed. Next time, fly up above the grass.' : 'It flew right past. Next time, hide on the glowing leaf.', 5000); }
   if (encType === 'mantis') garden.placeMantis(null);
   if (encType === 'lizard') garden.placeLizard(null);
