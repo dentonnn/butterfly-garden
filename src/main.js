@@ -14,7 +14,7 @@ import { generateLayout } from './layout.js';
 import { createVoice } from './voice.js';
 import { createPost } from './style.js';
 import { normalizeSave } from './save.js';
-import { cameraView } from './camera.js';
+import { cameraView, boomFactor, modeFloor } from './camera.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -96,6 +96,7 @@ let friendMode = 'home', friendT = 0;
 let appliedRewards = [];
 let lastBanner = '';
 let fenceRadius = chapter.fenceRadius, windVec = null, sunsetLeft = null, sunsetTotal = null;
+let boomF = 1, boomClear = 0;
 const toastQ = []; let toastBusyUntil = 0;
 function say(title, text, ms = 4500) { toastQ.push({ title, text, ms }); }
 function pumpToasts() { if (time < toastBusyUntil || !toastQ.length) return; const t = toastQ.shift(); ui.toast(t.title, t.text, t.ms); toastBusyUntil = time + t.ms / 1000 + 0.3; }
@@ -502,11 +503,23 @@ function animate(dt) {
   }
   const close = enc && enc.phase === 'resolved' && enc.result === 'hidden';
   const chasing = chase && chase.phase === 'chasing';
-  const view = cameraView(chapter.camera ?? {}, close ? 'hidden' : chasing ? 'chase' : 'normal');
-  const desired = new THREE.Vector3(b.x - f.x * view.dist, b.y + view.height, b.z - f.z * view.dist);
-  const a = 1 - Math.exp(-dt * 3.5);
+  const mode = close ? 'hidden' : chasing ? 'chase' : 'normal';
+  const view = cameraView(chapter.camera ?? {}, mode);
+  const eye = new THREE.Vector3(b.x, b.y + 0.3, b.z);
+  const fullOffset = new THREE.Vector3(-f.x * view.dist, view.height, -f.z * view.dist);
+  const want = eye.clone().add(fullOffset);
+  const span = fullOffset.length();
+  const floor = modeFloor(mode, view.dist);
+  const hit = garden.occlusionDistance(eye, want);
+  let targetF = boomFactor(span, hit, { floor, minFactor: floor / span });
+  // hysteresis: only relax the boom after a clear view has held for a moment, so it cannot pump
+  if (targetF >= 1) { boomClear += dt; if (boomClear < 0.35) targetF = boomF; } else boomClear = 0;
+  boomF += (targetF - boomF) * (1 - Math.exp(-dt * (targetF < boomF ? 14 : 3.5)));
+  const dist = view.dist * boomF, height = view.height * boomF;
+  const desired = new THREE.Vector3(b.x - f.x * dist, b.y + height, b.z - f.z * dist);
+  const a = 1 - Math.exp(-dt * (desired.distanceTo(eye) < camera.position.distanceTo(eye) ? 12 : 3.5));
   camera.position.lerp(desired, a);
-  camLook.lerp(new THREE.Vector3(b.x + f.x * view.look, b.y + 0.3, b.z + f.z * view.look), a);
+  camLook.lerp(new THREE.Vector3(b.x + f.x * view.look * boomF, b.y + 0.3, b.z + f.z * view.look * boomF), a);
   camera.lookAt(camLook);
   garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
   garden.setViewer(camera.position);

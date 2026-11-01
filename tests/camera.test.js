@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraView, boomFactor } from '../src/camera.js';
+import { cameraView, boomFactor, modeFloor } from '../src/camera.js';
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 const LEGACY = { normal: { dist: 6, height: 2.6, look: 3 }, hidden: { dist: 3, height: 1.2, look: 3 }, chase: { dist: 8, height: 3.5, look: 3 } };
@@ -56,4 +56,11 @@ test('the boom never comes closer than the floor', () => {
 test('a mode floor wins over a closer geometric clamp', () => {
   near(boomFactor(8, 2, { minFactor: 0.75 }), 0.75, 'chase mode keeps three quarters');
   assert.equal(boomFactor(6, 4, { margin: 0 }), 4 / 6);
+});
+
+test('mode floors: normal and hidden keep 1.6 m, chase may come to three quarters', () => {
+  assert.equal(modeFloor('normal', 6), 1.6);
+  assert.equal(modeFloor('hidden', 3), 1.6);
+  near(modeFloor('chase', 8), 6, 'chase floor');
+  near(modeFloor('chase', 5.2 * (8 / 6)), 0.75 * 5.2 * (8 / 6), 'bush chase floor');
 });
