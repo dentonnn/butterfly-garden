@@ -68,7 +68,7 @@ test('the camera fade really fades a bush stem and hides its outline', () => {
   const p = new THREE.Vector3(); o.getWorldPosition(p);
   const at = (dx, dy, dz) => p.clone().add(new THREE.Vector3(dx, dy, dz));
   g.fadeOccluders(at(3, 0, 0), at(-3, 0, 0));
-  assert.ok(Math.abs(o.material.opacity - 0.22) < 0.01, `opacity ${o.material.opacity}`);
+  assert.ok(Math.abs(o.material.opacity - 0.12) < 0.01, `opacity ${o.material.opacity}`);
   assert.equal(outline.visible, false);
   g.fadeOccluders(at(0, 40, 0), at(0, 50, 0));
   assert.equal(o.material.opacity, 1);
@@ -89,6 +89,6 @@ test('the fade clears a leaf the camera is buried inside', () => {
   assert.ok(leaf, 'no leaf slab to bury the camera in');
   const outline = leaf.children.find(c => c.name === 'outline');
   g.fadeOccluders(at, at.clone().add(new THREE.Vector3(0, 0, 20)));
-  assert.ok(Math.abs(leaf.material.opacity - 0.22) < 0.01, `opacity ${leaf.material.opacity}`);
+  assert.ok(Math.abs(leaf.material.opacity - 0.12) < 0.01, `opacity ${leaf.material.opacity}`);
   assert.equal(outline.visible, false);
 });

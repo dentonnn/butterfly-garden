@@ -189,11 +189,12 @@ export function buildGarden(scene, chapter) {
   }
   // hedge marks the fence; bushes remember their angle so a gap can open for the migration
   const hedge = [];
-  if (!bushWorld) {
-    const hedgeGeo = new THREE.IcosahedronGeometry(1.7, 1), hedgeMat = lambert(look.bare ? 0x7d7a68 : pal.canopy[0]);
-    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; const b = new THREE.Mesh(hedgeGeo, hedgeMat); const hx = Math.cos(a) * (chapter.fenceRadius + 1.5), hz = Math.sin(a) * (chapter.fenceRadius + 1.5); b.position.set(hx, gy(hx, hz) + 0.9, hz); b.scale.y = 0.8; scene.add(b); hedge.push({ mesh: b, a }); }
-  }
   const occluders = [];
+  const visible = (o) => { for (let m = o; m; m = m.parent) if (!m.visible) return false; return true; };
+  if (!bushWorld) {
+    const hedgeGeo = new THREE.IcosahedronGeometry(1.7, 1);
+    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; const b = new THREE.Mesh(hedgeGeo, lambert(look.bare ? 0x7d7a68 : pal.canopy[0])); b.material.transparent = true; const hx = Math.cos(a) * (chapter.fenceRadius + 1.5), hz = Math.sin(a) * (chapter.fenceRadius + 1.5); b.position.set(hx, gy(hx, hz) + 0.9, hz); b.scale.y = 0.8; scene.add(b); b.userData.hedge = true; occluders.push(b); hedge.push({ mesh: b, a }); }
+  }
   const fadeable = (mesh) => { mesh.traverse(o => { if (o.isMesh && o.name !== 'outline' && !o.material.transparent) { o.material = o.material.clone(); o.material.transparent = true; occluders.push(o); } }); };
   for (const t of chapter.trees) { if (bushWorld) continue; const tree = makeTree(t, look, gy(t.x, t.z)); scene.add(tree); fadeable(tree); }
   const hollows = new Map();
@@ -296,18 +297,35 @@ export function buildGarden(scene, chapter) {
     homePos: { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.6, z: chapter.home.z },
     gy, hollows, occluders,
     fadeOccluders(rayFrom, rayTo) {
-      // anything between the camera and the butterfly turns translucent for this frame
+      // anything between the camera and the butterfly turns translucent for this frame.
+      // Three parallel rays (centre plus a wingspan either side) catch a canopy that only
+      // clips an edge of her, which a single centre ray would miss.
       const dir = new THREE.Vector3().subVectors(rayTo, rayFrom); const len = dir.length(); dir.normalize();
-      ray.set(rayFrom, dir); ray.far = len;
-      const hits = new Set(ray.intersectObjects(occluders, false).map(h => h.object));
+      const side = new THREE.Vector3(dir.z, 0, -dir.x);
+      if (side.lengthSq() < 1e-8) side.set(1, 0, 0); else side.normalize();
+      const hits = new Set();
+      for (const off of [0, 0.5, -0.5]) {
+        const to = off ? new THREE.Vector3().copy(rayTo).addScaledVector(side, off) : rayTo;
+        const d = new THREE.Vector3().subVectors(to, rayFrom); const l = d.length(); d.normalize();
+        ray.set(rayFrom, d); ray.far = l;
+        for (const h of ray.intersectObjects(occluders, false)) if (visible(h.object)) hits.add(h.object);
+      }
       for (const o of occluders) {
         // a ray starting inside a leaf only meets its back faces, which the raycaster ignores;
         // if the camera is buried in the geometry, fade it by containment instead
-        const inside = !hits.has(o) && camBox.setFromObject(o).expandByScalar(0.05).containsPoint(rayFrom);
-        const hit = hits.has(o) || inside, want = hit ? 0.22 : 1;
+        const inside = !hits.has(o) && visible(o) && camBox.setFromObject(o).expandByScalar(0.05).containsPoint(rayFrom);
+        const hit = hits.has(o) || inside, want = hit ? 0.12 : 1;
         if (o.material.opacity !== want) o.material.opacity = want;
         for (const c of o.children) if (c.name === 'outline') c.visible = !hit;
       }
+    },
+    occlusionDistance(rayFrom, rayTo) {
+      // nearest visible blocker between the butterfly and the desired camera position
+      const dir = new THREE.Vector3().subVectors(rayTo, rayFrom); const len = dir.length();
+      if (len < 1e-6) return Infinity;
+      dir.normalize(); ray.set(rayFrom, dir); ray.far = len;
+      const hits = ray.intersectObjects(occluders, false).filter(h => visible(h.object));
+      return hits.length ? hits[0].distance : Infinity;
     },
     setHollowGlow(id) { for (const [hid, m] of hollows) for (const g of m.glows) g.visible = hid === id; },
     setShower(pos) { shower.group.visible = !!pos; if (pos) shower.group.position.set(pos.x, gy(pos.x, pos.z), pos.z); },
