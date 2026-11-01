@@ -31,3 +31,10 @@ export function modeFloor(mode, dist) {
   if (mode === 'chase') return 0.75 * dist;
   return 2.8;
 }
+
+// Hysteresis for leaving a shortened boom: the caller latches `releasing` once the
+// candidate gains `gain` metres, then relaxes all the way out. Two blocked distances
+// cannot alternate frame to frame, and relaxation never plateaus short of full.
+export function shouldRelease(currentF, targetF, span, gain = 1.2) {
+  return targetF > currentF && span * (targetF - currentF) >= gain;
+}

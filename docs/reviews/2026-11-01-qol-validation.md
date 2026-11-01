@@ -49,6 +49,25 @@ All runs used a throwaway Chrome profile; screenshots in `docs/reviews/qol-2026-
 | voice/clips | All 145 clips match the catalogue | `voice-clips.test.js` | **pass** |
 | voice/duration | A sample of clips is a sane length | `afinfo` | **pass** — intro 2.67 s, card 2.43 s, gift 2.86 s |
 
+## Review fix pass (same day)
+
+An independent whole-branch review found 8 Important and 2 Minor issues. All were fixed with tests watched RED → GREEN; suite 140/140 after the pass.
+
+| Finding | Fix | Test |
+|---|---|---|
+| Boom hysteresis could pump / plateau | latch: `shouldRelease` opens the release on a 1.2 m gain and then relaxes all the way out; a closer view closes it | `relaxing the boom needs a real gain before the latch opens` |
+| Pause/card/landing/trap did not reset the stall clock | stall tracking moved out of `simulate()` into the frame loop; a paused or non-flying frame resets the tracker; real speed passed | existing tracker tests + browser run |
+| Blocked metric counted during pause, ignored fades, lost on reload/report | counts only active play, includes fade activity, flushes on `pagehide`, Copy report and `__bgStats().report()` | browser run: 4.1 s, 2 stretches, persisted |
+| Kokoro could certify stale audio from a stale `lines.json` | builder now re-runs `node tools/export-lines.mjs` itself (unless `--skip-export`) | `voice/lines.json is the live catalogue, not a stale export` |
+| Rewrites dropped controls/effects (shift, Z, space, glide, scent, eyespots, meadow return) | restored within the word budget; 11 lines re-recorded | narration-length + voice-clips |
+| No per-mission data to rank friction | `byMission` buckets: starts, completed, lands, land seconds, restarts, stalls; per-mission lines in the report; discoveries counted | `per-mission buckets carry starts, landings, restarts and stalls` |
+| Copy report did not describe the sitting in progress; disabled time counted | live sitting snapshot in `report()`; session clock restarts on re-enable | `the report describes the sitting in progress`, `re-enabling learning data restarts the sitting clock` |
+| A throwing `localStorage` getter could crash boot | storage resolved inside a guarded function with an in-memory fallback | `a machine with no localStorage still records in memory` |
+| Minor: word limits loosened; five system lines at 8 words | exact per-category limits in the test; offending lines shortened | narration-length |
+| Minor: clipboard absent meant no toast | explicit `writeText` check with a `fail()` fallback | covered by the copy path; no headless clipboard test |
+
+Browser re-run after the pass (fresh profile, tab brought to front): boot ok, boom 0.428 / distance 2.83 m when blocked, 1.0 / 5.99 m clear, fade 0.12 → 1, blocked 4.1 s across 2 stretches persisted through reload, `byMission[0].starts = 1`.
+
 ## What this record does not claim
 
 - No human listening test of the Kokoro voice. The author must decide whether `af_heart` still sounds mechanical; if so, escalate to a cloud voice through the same pipeline.

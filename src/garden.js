@@ -310,14 +310,17 @@ export function buildGarden(scene, chapter) {
         ray.set(rayFrom, d); ray.far = l;
         for (const h of ray.intersectObjects(occluders, false)) if (visible(h.object)) hits.add(h.object);
       }
+      let any = false;
       for (const o of occluders) {
         // a ray starting inside a leaf only meets its back faces, which the raycaster ignores;
         // if the camera is buried in the geometry, fade it by containment instead
         const inside = !hits.has(o) && visible(o) && camBox.setFromObject(o).expandByScalar(0.05).containsPoint(rayFrom);
         const hit = hits.has(o) || inside, want = hit ? 0.12 : 1;
+        if (hit) any = true;
         if (o.material.opacity !== want) o.material.opacity = want;
         for (const c of o.children) if (c.name === 'outline') c.visible = !hit;
       }
+      return any;
     },
     occlusionDistance(rayFrom, rayTo) {
       // nearest visible blocker between the butterfly and the desired camera position

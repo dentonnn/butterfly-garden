@@ -23,6 +23,7 @@
 - **Boom floor 1.6 m → 2.8 m.** The first headless screenshot at 1.6 m showed wings filling the frame; the fade does the visibility work, the boom should not become a close-up. Spec updated.
 - **Stall tracker made lazy.** It crashed the whole game at boot in a browser (TDZ on the game clock). Unit tests missed it; the smoke caught it. Regression test added.
 - `modeFloor` was added during Task 1 rather than Task 3 — same file, same commit range; no interface change.
+- **An independent review pass found 8 Important + 2 Minor issues, all fixed** (hysteresis latch, stall resets, blocked-metric accuracy, Kokoro catalogue freshness, restored control words in the narration, per-mission stats, live sitting in the report, guarded `localStorage`, exact word limits, clipboard fallback). Details in the validation record. Suite is 140/140.
 
 ## What needs you (in order)
 

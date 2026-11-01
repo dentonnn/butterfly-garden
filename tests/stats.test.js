@@ -106,3 +106,46 @@ test('the stall tracker does not call now() until its first update', () => {
   const boom = () => { throw new Error('now() ran before the game clock existed'); };
   assert.doesNotThrow(() => makeStallTracker({ now: boom }), 'construction must be lazy');
 });
+
+test('per-mission buckets carry starts, landings, restarts and stalls', () => {
+  const c = clock(); const s = createStats({ chapter: 'spring', seed: 7, now: c.now, storage: fakeStorage() });
+  s.missionStart(2); s.land('flower', 9, 2); s.restart('caught', 2); s.stall(2, 'cosmos'); s.mission(2);
+  const m = s.store().chapters.spring.byMission[2];
+  assert.deepEqual(m, { starts: 1, completed: 1, lands: 1, landSeconds: 9, restarts: 1, stalls: 1 });
+  assert.match(s.report(), /mission 3: starts 1 · done 1 · lands 1 \(9 s\)/);
+});
+
+test('the report describes the sitting in progress before it is finalised', () => {
+  const c = clock(); const s = createStats({ chapter: 'winter', seed: 9, now: c.now, storage: fakeStorage() });
+  c.advance(90);
+  assert.match(s.report(), /This sitting: winter · 90 s/);
+  s.session();
+  assert.match(s.report(), /This sitting: winter · 90 s/);
+});
+
+test('re-enabling learning data restarts the sitting clock', () => {
+  const c = clock(); const s = createStats({ chapter: 'spring', seed: 7, now: c.now, storage: fakeStorage() });
+  c.advance(60); s.setEnabled(false); s.setEnabled(true); c.advance(5); s.session();
+  const last = s.store().sessions.at(-1);
+  assert.ok(Math.abs(last.seconds - 5) < 1e-9, `seconds ${last.seconds}`);
+});
+
+test('a machine with no localStorage still records in memory', () => {
+  const saved = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
+  try {
+    let s;
+    assert.doesNotThrow(() => { s = createStats({ chapter: 'spring', seed: 7 }); });
+    assert.doesNotThrow(() => { s.land('flower', 3); s.save(true); });
+    assert.equal(s.store().chapters.spring.lands, 1);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: saved, writable: true });
+  }
+});
+
+test('discoveries are counted per chapter', () => {
+  const c = clock(); const s = createStats({ chapter: 'autumn', seed: 1, now: c.now, storage: fakeStorage() });
+  s.discovery('fact'); s.discovery('gift');
+  assert.equal(s.store().chapters.autumn.discoveries, 2);
+  assert.match(s.report(), /discoveries 2/);
+});

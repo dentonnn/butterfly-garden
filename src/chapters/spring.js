@@ -34,7 +34,7 @@ export const spring = {
       musicLayer: 'bass' },
     { id: 'buddleia', name: 'Buddleia', colour: 0x9b5de5, x: -10, z: -18, h: 1.8,
       fact: 'This is the butterfly bush. Butterflies love it.',
-      gift: { id: 'scent', name: 'Sweet scent', desc: 'You can smell flowers far away.' },
+      gift: { id: 'scent', name: 'Sweet scent', desc: 'Smell flowers far. Your path glows.' },
       musicLayer: 'shaker' },
     { id: 'milkweed', name: 'Milkweed', colour: 0xffd23f, x: 16, z: -14, h: 1.5,
       fact: 'Baby caterpillars eat only milkweed.',
@@ -42,7 +42,7 @@ export const spring = {
       musicLayer: 'chimes' },
     { id: 'hibiscus', name: 'Hibiscus', colour: 0xff2e63, x: 4, z: 20, h: 1.6,
       fact: 'The hibiscus is big. Share it with the bees.',
-      gift: { id: 'eyespots', name: 'Eye spots', desc: 'Big spots scare birds away.' },
+      gift: { id: 'eyespots', name: 'Eye spots', desc: 'Big spots scare birds. Hide longer.' },
       musicLayer: 'melody2' },
   ],
   leaves: [

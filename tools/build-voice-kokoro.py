@@ -61,6 +61,7 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="re-record every line")
     ap.add_argument("--list", action="store_true", help="list available voices and exit")
     ap.add_argument("--models-dir", default=str(VOICE_DIR / ".kokoro"))
+    ap.add_argument("--skip-export", action="store_true", help="trust the existing voice/lines.json")
     args = ap.parse_args()
 
     models = Path(args.models_dir)
@@ -78,6 +79,10 @@ def main() -> int:
         return 0
 
     voice = args.voice or PREFERRED[0]
+    # always refresh the catalogue from the live narration source: a stale lines.json
+    # would let both this builder and the clip test certify old audio as current
+    if not args.skip_export:
+        subprocess.run(["node", str(ROOT / "tools" / "export-lines.mjs")], check=True)
     if not LINES_PATH.exists():
         print("voice/lines.json is missing — run: node tools/export-lines.mjs", file=sys.stderr)
         return 1

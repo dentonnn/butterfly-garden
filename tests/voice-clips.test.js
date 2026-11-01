@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LINES } from '../src/narration.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const voiceDir = join(root, 'voice');
@@ -11,6 +12,10 @@ const lines = JSON.parse(readFileSync(join(voiceDir, 'lines.json'), 'utf8'));
 const manifest = JSON.parse(readFileSync(join(voiceDir, 'manifest.json'), 'utf8'));
 const fileOf = (id) => join(voiceDir, `${id.replace(/[^a-z0-9_-]/gi, '_')}.m4a`);
 const sha = (t) => createHash('sha1').update(t).digest('hex');
+
+test('voice/lines.json is the live catalogue, not a stale export', () => {
+  assert.deepEqual(lines, Object.fromEntries(LINES.map(({ id, text }) => [id, text])), 'run: node tools/export-lines.mjs');
+});
 
 test('every catalogue line has a clip recorded from its current text', () => {
   const missing = [], stale = [];

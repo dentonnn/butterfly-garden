@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraView, boomFactor, modeFloor } from '../src/camera.js';
+import { cameraView, boomFactor, modeFloor, shouldRelease } from '../src/camera.js';
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 const LEGACY = { normal: { dist: 6, height: 2.6, look: 3 }, hidden: { dist: 3, height: 1.2, look: 3 }, chase: { dist: 8, height: 3.5, look: 3 } };
@@ -63,4 +63,13 @@ test('mode floors: normal and hidden keep 2.8 m, chase may come to three quarter
   assert.equal(modeFloor('hidden', 3), 2.8);
   near(modeFloor('chase', 8), 6, 'chase floor');
   near(modeFloor('chase', 5.2 * (8 / 6)), 0.75 * 5.2 * (8 / 6), 'bush chase floor');
+});
+
+test('relaxing the boom needs a real gain before the latch opens', () => {
+  assert.equal(shouldRelease(0.5, 0.6, 6), false, '60 cm of gain is not enough');
+  assert.equal(shouldRelease(0.5, 0.75, 6), true, '1.5 m of gain opens the latch');
+  assert.equal(shouldRelease(0.5, 0.5, 6), false, 'no change holds');
+  assert.equal(shouldRelease(0.5, 0.4, 6), false, 'a closer view never releases');
+  assert.equal(shouldRelease(0.5, 1, 3), true, 'a fully clear view releases when the gain is real');
+  assert.equal(shouldRelease(0.5, 1, 2), false, 'even a full release holds without enough gain');
 });

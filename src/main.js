@@ -15,7 +15,7 @@ import { createVoice } from './voice.js';
 import { createPost } from './style.js';
 import { normalizeSave } from './save.js';
 import { createStats, makeStallTracker } from './stats.js';
-import { cameraView, boomFactor, modeFloor } from './camera.js';
+import { cameraView, boomFactor, modeFloor, shouldRelease } from './camera.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -99,7 +99,7 @@ let friendMode = 'home', friendT = 0;
 let appliedRewards = [];
 let lastBanner = '';
 let fenceRadius = chapter.fenceRadius, windVec = null, sunsetLeft = null, sunsetTotal = null;
-let boomF = 1, boomClear = 0, camBlockedT = 0;
+let boomF = 1, boomClear = 0, boomReleasing = false, camBlockedT = 0;
 const toastQ = []; let toastBusyUntil = 0;
 function say(title, text, ms = 4500) { toastQ.push({ title, text, ms }); }
 function pumpToasts() { if (time < toastBusyUntil || !toastQ.length) return; const t = toastQ.shift(); ui.toast(t.title, t.text, t.ms); toastBusyUntil = time + t.ms / 1000 + 0.3; }
@@ -148,7 +148,7 @@ const ui = createUI({
   onResume: () => togglePause(false),
   onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
   onLearning: v => { stats.setEnabled(v); settings.learning = v; saveSettings(); },
-  onCopyStats: () => { const text = stats.report(); const done = () => say('Report copied', 'Paste it anywhere to see where she got stuck.', 4000); const fail = () => { console.log(text); say('Report ready', 'Clipboard blocked — the report is in the browser console.', 5000); }; try { navigator.clipboard?.writeText(text).then(done, fail); } catch { fail(); } },
+  onCopyStats: () => { flushBlock(); const text = stats.report(); const done = () => say('Report copied', 'Paste it anywhere to see where she got stuck.', 4000); const fail = () => { console.log(text); say('Report ready', 'Clipboard blocked — the report is in the browser console.', 5000); }; try { const clip = navigator.clipboard; if (clip && clip.writeText) clip.writeText(text).then(done, fail); else fail(); } catch { fail(); } },
   onShadows: v => { renderer.shadowMap.enabled = v; garden.setShadows(v); settings.shadows = v; saveSettings(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); },
   onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
   onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); if (chapter.biome === 'bush') audio.setAmbience('leaves'); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); },
@@ -158,7 +158,7 @@ const ui = createUI({
       if (ms.phase === 'chapter-done') { ui.hideCard(); const next = getChapter(nextChapterId(chapter.id)); ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); L(`end:${chapter.id}`, { interrupt: true }); return; }
       showMissionCard(); return;
     }
-    ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; setupMission(); audio.sfx('takeoff'); save();
+    ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; stats.missionStart(ms.missionIndex); setupMission(); audio.sfx('takeoff'); save();
     const first = M.currentTargetId(ms, chapter); if (first && first !== 'home') L(`goto:${chapter.id}:${first}`); if (ms.missionIndex === 0 && !ms.gifts.length) L('boost');
   },
 });
@@ -197,6 +197,7 @@ function setupMission() {
 }
 
 // ---------- save / load
+function flushBlock() { if (camBlockedT > 0) { stats.cameraBlocked(camBlockedT); camBlockedT = 0; } }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries, layers: ms.layers, pantry: ms.pantry, done: ms.phase === 'chapter-done', rewards: appliedRewards })); } catch {} }
 function load() {
   try {
@@ -261,7 +262,7 @@ function handleEvents(events) {
       case 'pantry': garden.setPantry(e.value); ui.setPantry(e.value, e.total); L('pantry'); break;
       case 'reward': applyReward(e.reward.effect); audio.sfx('fanfare'); L(`reward:${chapter.id}:${ms.missionIndex - (ms.phase === 'chapter-done' ? 0 : 1)}`, { interrupt: true }); break;
       case 'card': pendingCard = e.text; break;
-      case 'mission-complete': stats.mission(); save(); break;
+      case 'mission-complete': stats.mission(ms.missionIndex); save(); break;
       case 'chapter-done': save(); break;
     }
   }
@@ -283,7 +284,7 @@ function finishLanding() {
     sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setFenceRadius(chapter.fenceRadius); weather = setBaseWind(weather, null);
   }
   else audio.sfx('takeoff');
-  stats.land(l.kind, time - flightStart);
+  stats.land(l.kind, time - flightStart, ms.missionIndex);
 }
 function nightFall() {
   stats.restart('nightfall', ms.missionIndex);
@@ -296,7 +297,7 @@ function nightFall() {
 // ---------- predator encounter
 function clearChase() { chase = null; kite.group.visible = false; garden.setHollowGlow(null); }
 function resolveChase(result) {
-  if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); L('escaped', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
+  if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); L('escaped', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); stats.discovery('fact'); ui.setDiscoveries(ms.discoveries); }
   else { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); say('Caught!', 'The kite caught up! Hold shift and fly through the hole.', 5000); L('caught', { interrupt: true }); }
 }
 function stepChaseFrame(dt) {
@@ -357,7 +358,7 @@ function applyPredatorCost() {
 }
 function resolveEncounter(result) {
   const ht = enc.hideType;
-  if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); L('hidden', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); ui.setDiscoveries(ms.discoveries); }
+  if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); L('hidden', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); stats.discovery('fact'); ui.setDiscoveries(ms.discoveries); }
   else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); L(encType === 'wasp' ? 'oof-wasp' : 'oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Fold up quicker!' : encType === 'lizard' ? 'The lizard snapped. Fly up high next time!' : encType === 'wasp' ? 'The wasp bumped you. Hide on the leaf next time!' : 'The bird bumped you. Hide on the leaf next time!', 5000); }
   else { audio.sfx('pass'); L('phew', { interrupt: true }); say('Phew', ht === 'fold' ? 'The mantis missed. Next time, press SPACE to fold up.' : ht === 'climb' ? 'The lizard missed. Next time, fly up above the grass.' : 'It flew right past. Next time, hide on the glowing leaf.', 5000); }
   if (encType === 'mantis') garden.placeMantis(null);
@@ -431,10 +432,6 @@ function simulate(dt) {
   if (lift > 0 && time - lastThermal > 20) { lastThermal = time; say('Warm air!', 'A thermal lifts her for free. Butterflies ride rising warm air.', 4000); L('thermal'); }
 
   const target = targetPoint();
-  if (target) {
-    const gap = Math.hypot(b.x - target.x, b.z - target.z);
-    if (stallTracker.update({ time, distance: gap, flying: !paused && !landing && !trap && tumble === 0 })) stats.stall(ms.missionIndex, M.currentTargetId(ms, chapter));
-  }
   const assisted = (enc && enc.phase === 'hunting') || M.isTired(ms) || (chase && chase.phase === 'chasing');
   const k = assisted ? Math.max(helperK, 1.5) : helperK;
   prevB = b;
@@ -525,17 +522,22 @@ function animate(dt) {
   let targetF = boomFactor(span, hit, { floor, minFactor: floor / span });
   // hysteresis: only relax the boom after a clear view has held for a moment, so it cannot pump
   if (targetF >= 1) { boomClear += dt; if (boomClear < 0.35) targetF = boomF; } else boomClear = 0;
+  // latch: once a real gain opens the release, relax all the way out; a new blocker closes it
+  if (targetF < boomF - 1e-4) boomReleasing = false;
+  else if (!boomReleasing && shouldRelease(boomF, targetF, span)) boomReleasing = true;
+  if (!boomReleasing && targetF > boomF) targetF = boomF;
   boomF += (targetF - boomF) * (1 - Math.exp(-dt * (targetF < boomF ? 14 : 3.5)));
-  // count each blocked stretch once, not sixty times a second
-  if (boomF < 0.999) camBlockedT += dt;
-  else if (camBlockedT > 0) { stats.cameraBlocked(camBlockedT); camBlockedT = 0; }
+  // count each blocked stretch once, not sixty times a second, and only while she is actually flying
+  const active = !paused && !menuOpen;
   const dist = view.dist * boomF, height = view.height * boomF;
   const desired = new THREE.Vector3(b.x - f.x * dist, b.y + height, b.z - f.z * dist);
   const a = 1 - Math.exp(-dt * (desired.distanceTo(eye) < camera.position.distanceTo(eye) ? 12 : 3.5));
   camera.position.lerp(desired, a);
   camLook.lerp(new THREE.Vector3(b.x + f.x * view.look * boomF, b.y + 0.3, b.z + f.z * view.look * boomF), a);
   camera.lookAt(camLook);
-  garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
+  const faded = garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
+  if (active && (boomF < 0.999 || faded)) camBlockedT += dt;
+  else if (camBlockedT > 0) { stats.cameraBlocked(camBlockedT); camBlockedT = 0; }
   garden.setViewer(camera.position);
 }
 
@@ -543,12 +545,18 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   if (!paused && !menuOpen) simulate(dt);
+  {
+    const goal = targetPoint();
+    const flying = !paused && !menuOpen && !landing && !trap && tumble === 0 && ms.phase === 'flying';
+    const gap = flying && goal ? Math.hypot(b.x - goal.x, b.z - goal.z) : Infinity;
+    if (stallTracker.update({ time, distance: gap, speed: b.speed ?? 1, flying: !!goal && flying })) stats.stall(ms.missionIndex, M.currentTargetId(ms, chapter));
+  }
   updateBanner(); pumpToasts(); voice.tick();
   animate(dt);
   stats.save();
   post.render(scene, camera);
 }
-addEventListener('pagehide', () => { stats.session(); stats.save(true); });
+addEventListener('pagehide', () => { flushBlock(); stats.session(); stats.save(true); });
 
 // ---------- boot
 camera.position.set(b.x, b.y + 3, b.z - 7); camLook.set(b.x, b.y, b.z + 3);
@@ -564,7 +572,7 @@ window.__bgHide = () => { const rel = { x: b.x, y: b.y - gy(b.x, b.z), z: b.z };
 window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, speech: voice.state, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
 window.__bgVoice = voice;
-window.__bgStats = () => stats;
+window.__bgStats = () => ({ ...stats, report: () => { flushBlock(); return stats.report(); }, store: () => stats.store() });
 window.__bgBoom = () => boomF;
 window.__bgAudio = audio;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
