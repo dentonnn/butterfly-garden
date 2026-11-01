@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraView } from '../src/camera.js';
+import { cameraView, boomFactor } from '../src/camera.js';
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 const LEGACY = { normal: { dist: 6, height: 2.6, look: 3 }, hidden: { dist: 3, height: 1.2, look: 3 }, chase: { dist: 8, height: 3.5, look: 3 } };
@@ -36,4 +36,24 @@ test('partial overrides fall back to the legacy base for missing fields', () => 
   near(cameraView({ height: 3.9 }, 'hidden').height, 3.9 * (1.2 / 2.6), 'hidden height');
   near(cameraView({ height: 3.9 }, 'hidden').dist, 3, 'hidden dist stays legacy');
   assert.equal(cameraView({}, 'nonsense').dist, 6, 'an unknown mode behaves like normal');
+});
+
+test('an unobstructed view keeps the full boom', () => {
+  assert.equal(boomFactor(6, Infinity), 1);
+  assert.equal(boomFactor(6, 10), 1, 'a hit beyond the desired distance does not shorten');
+});
+
+test('a blocker shortens the boom to just in front of it', () => {
+  near(boomFactor(6, 4), (4 - 0.6) / 6, 'factor for a 4 m hit at 6 m desired');
+  near(boomFactor(8, 5), (5 - 0.6) / 8, 'factor for a 5 m hit at 8 m desired');
+});
+
+test('the boom never comes closer than the floor', () => {
+  near(boomFactor(6, 1), 1.6 / 6, 'floor at 1.6 m');
+  near(boomFactor(6, 0.2), 1.6 / 6, 'a hit inside the floor still clamps');
+});
+
+test('a mode floor wins over a closer geometric clamp', () => {
+  near(boomFactor(8, 2, { minFactor: 0.75 }), 0.75, 'chase mode keeps three quarters');
+  assert.equal(boomFactor(6, 4, { margin: 0 }), 4 / 6);
 });
