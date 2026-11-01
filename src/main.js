@@ -14,6 +14,7 @@ import { generateLayout } from './layout.js';
 import { createVoice } from './voice.js';
 import { createPost } from './style.js';
 import { normalizeSave } from './save.js';
+import { createStats, makeStallTracker } from './stats.js';
 import { cameraView, boomFactor, modeFloor } from './camera.js';
 
 // ---------- chapter and settings
@@ -38,10 +39,12 @@ const HZ = chapter.hazards.map(h => {
 });
 const hollowById = (id) => HZ.find(h => h.type === 'hollow' && h.id === id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true }; } }
+function loadSettings() { try { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true, learning: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true, learning: true }; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
 const settings = loadSettings();
 let helperK = settings.helper;
+const stats = createStats({ chapter: chapter.id, seed, enabled: settings.learning !== false });
+const stallTracker = makeStallTracker({ now: () => time });
 function chapterDone(id) { try { return !!JSON.parse(localStorage.getItem(`butterfly-garden.${id}`) || 'null')?.done; } catch { return false; } }
 const doneMap = { spring: chapterDone('spring'), autumn: chapterDone('autumn'), winter: chapterDone('winter') };
 const chapterList = CHAPTERS.map(c => ({ id: c.id, subtitle: c.subtitle ?? c.id, done: chapterDone(c.id), locked: !isChapterUnlocked(c.id, doneMap) }));
@@ -96,7 +99,7 @@ let friendMode = 'home', friendT = 0;
 let appliedRewards = [];
 let lastBanner = '';
 let fenceRadius = chapter.fenceRadius, windVec = null, sunsetLeft = null, sunsetTotal = null;
-let boomF = 1, boomClear = 0;
+let boomF = 1, boomClear = 0, camBlockedT = 0;
 const toastQ = []; let toastBusyUntil = 0;
 function say(title, text, ms = 4500) { toastQ.push({ title, text, ms }); }
 function pumpToasts() { if (time < toastBusyUntil || !toastQ.length) return; const t = toastQ.shift(); ui.toast(t.title, t.text, t.ms); toastBusyUntil = time + t.ms / 1000 + 0.3; }
@@ -140,10 +143,12 @@ const ui = createUI({
   onMute: m => { audio.setMuted(m); settings.muted = m; saveSettings(); },
   onNextTrack: () => { const i = TRACKS.findIndex(t => t.id === audio.currentTrack); const t = TRACKS[(i + 1) % TRACKS.length]; audio.setTrack(t); ui.setTrackName(t.name); },
   onChapter: id => gotoChapter(id),
-  onRestart: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
+  onRestart: () => { stats.restart('manual', ms.missionIndex); stats.session(); stats.save(true); try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onPause: () => togglePause(true),
   onResume: () => togglePause(false),
   onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
+  onLearning: v => { stats.setEnabled(v); settings.learning = v; saveSettings(); },
+  onCopyStats: () => { const text = stats.report(); const done = () => say('Report copied', 'Paste it anywhere to see where she got stuck.', 4000); const fail = () => { console.log(text); say('Report ready', 'Clipboard blocked — the report is in the browser console.', 5000); }; try { navigator.clipboard?.writeText(text).then(done, fail); } catch { fail(); } },
   onShadows: v => { renderer.shadowMap.enabled = v; garden.setShadows(v); settings.shadows = v; saveSettings(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); },
   onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
   onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); if (chapter.biome === 'bush') audio.setAmbience('leaves'); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); },
@@ -248,7 +253,7 @@ function handleEvents(events) {
       case 'drink': audio.sfx('drink'); break;
       case 'wrong-flower': say('Yum', 'A sip! But this is not the flower we need. Follow the light.'); L('wrong'); break;
       case 'closed-flower': say('Asleep', 'This flower is closed for the winter. Find one with a light beam.'); L('closed'); break;
-      case 'gift': audio.sfx('gift'); say(`Gift: ${e.gift.name}`, e.gift.desc, 6000); ui.setGifts(ms.gifts, allGifts); L(`gift:${e.gift.id}`); break;
+      case 'gift': audio.sfx('gift'); stats.gift(e.gift.id); say(`Gift: ${e.gift.name}`, e.gift.desc, 6000); ui.setGifts(ms.gifts, allGifts); L(`gift:${e.gift.id}`); break;
       case 'fact': say(e.title, e.text, 5000); L(`fact:${chapter.id}:${e.flowerId ?? ''}`); break;
       case 'music': audio.unlock(e.layer); break;
       case 'tank-full': say('Tank full!', 'Time to fly home.'); L('home'); break;
@@ -256,7 +261,7 @@ function handleEvents(events) {
       case 'pantry': garden.setPantry(e.value); ui.setPantry(e.value, e.total); L('pantry'); break;
       case 'reward': applyReward(e.reward.effect); audio.sfx('fanfare'); L(`reward:${chapter.id}:${ms.missionIndex - (ms.phase === 'chapter-done' ? 0 : 1)}`, { interrupt: true }); break;
       case 'card': pendingCard = e.text; break;
-      case 'mission-complete': save(); break;
+      case 'mission-complete': stats.mission(); save(); break;
       case 'chapter-done': save(); break;
     }
   }
@@ -278,8 +283,10 @@ function finishLanding() {
     sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setFenceRadius(chapter.fenceRadius); weather = setBaseWind(weather, null);
   }
   else audio.sfx('takeoff');
+  stats.land(l.kind, time - flightStart);
 }
 function nightFall() {
+  stats.restart('nightfall', ms.missionIndex);
   ms = M.restartMission(ms); clearEncounter();
   b = createButterfly({ x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.8, z: chapter.home.z + 1, heading: 0 });
   sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); trap = null; clearChase(); weather = setBaseWind(weather, null);
@@ -290,7 +297,7 @@ function nightFall() {
 function clearChase() { chase = null; kite.group.visible = false; garden.setHollowGlow(null); }
 function resolveChase(result) {
   if (result === 'escaped') { audio.sfx('chime'); say('Escaped!', KITE_FACT, 6000); L('escaped', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: 'kite', title: 'The hollow tree', text: KITE_FACT }); ui.setDiscoveries(ms.discoveries); }
-  else { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); L('caught', { interrupt: true }); }
+  else { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); say('Caught!', 'The kite caught up. Hold SHIFT to fly faster and go through the hole!', 5000); L('caught', { interrupt: true }); }
 }
 function stepChaseFrame(dt) {
   const holeId = chase.holes[chase.holeIndex];
@@ -351,7 +358,7 @@ function applyPredatorCost() {
 function resolveEncounter(result) {
   const ht = enc.hideType;
   if (result === 'hidden') { audio.sfx('chime'); const fact = HIDE_FACTS[ht]; say('Hidden!', fact, 6000); L('hidden', { interrupt: true }); ms = M.addDiscovery(ms, { kind: 'fact', id: `hide-${ht}`, title: 'Hiding', text: fact }); ui.setDiscoveries(ms.discoveries); }
-  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; applyPredatorCost(); L(encType === 'wasp' ? 'oof-wasp' : 'oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Next time, fold up quickly!' : encType === 'lizard' ? 'The lizard snapped at you. Next time, fly up high!' : encType === 'wasp' ? 'The wasp bumped you and spilled some nectar. Next time, hide on the leaf!' : 'The bird bumped you and spilled some nectar. Next time, hide on the leaf!', 5000); }
+  else if (result === 'swooped') { audio.sfx('squeak'); ui.flash(); tumble = 1; stats.restart('caught', ms.missionIndex); applyPredatorCost(); L(encType === 'wasp' ? 'oof-wasp' : 'oof', { interrupt: true }); say('Oof!', encType === 'mantis' ? 'The mantis grabbed at you. Next time, fold up quickly!' : encType === 'lizard' ? 'The lizard snapped at you. Next time, fly up high!' : encType === 'wasp' ? 'The wasp bumped you and spilled some nectar. Next time, hide on the leaf!' : 'The bird bumped you and spilled some nectar. Next time, hide on the leaf!', 5000); }
   else { audio.sfx('pass'); L('phew', { interrupt: true }); say('Phew', ht === 'fold' ? 'The mantis missed. Next time, press SPACE to fold up.' : ht === 'climb' ? 'The lizard missed. Next time, fly up above the grass.' : 'It flew right past. Next time, hide on the glowing leaf.', 5000); }
   if (encType === 'mantis') garden.placeMantis(null);
   if (encType === 'lizard') garden.placeLizard(null);
@@ -410,7 +417,7 @@ function simulate(dt) {
     if (isFree(trap)) { trap = null; webCooldownUntil = time + 3; const f = forward(b.heading); b = { ...b, x: b.x + f.x * 1.8, z: b.z + f.z * 1.8 }; audio.sfx('takeoff'); L('free'); }
     return;
   }
-  if (hz.web && time > webCooldownUntil) { trap = createWebTrap(); audio.sfx('web'); L('web', { interrupt: true }); return; }
+  if (hz.web && time > webCooldownUntil) { trap = createWebTrap(); stats.restart('web', ms.missionIndex); audio.sfx('web'); L('web', { interrupt: true }); return; }
 
   const raining = hz.rain || inShower(weather, b);
   const cold = raining || (chapter.shadecold !== false && inShade(b, chapter.trees));
@@ -424,6 +431,10 @@ function simulate(dt) {
   if (lift > 0 && time - lastThermal > 20) { lastThermal = time; say('Warm air!', 'A thermal lifts her for free. Butterflies ride rising warm air.', 4000); L('thermal'); }
 
   const target = targetPoint();
+  if (target) {
+    const gap = Math.hypot(b.x - target.x, b.z - target.z);
+    if (stallTracker.update({ time, distance: gap, flying: !paused && !landing && !trap && tumble === 0 })) stats.stall(ms.missionIndex, M.currentTargetId(ms, chapter));
+  }
   const assisted = (enc && enc.phase === 'hunting') || M.isTired(ms) || (chase && chase.phase === 'chasing');
   const k = assisted ? Math.max(helperK, 1.5) : helperK;
   prevB = b;
@@ -515,6 +526,9 @@ function animate(dt) {
   // hysteresis: only relax the boom after a clear view has held for a moment, so it cannot pump
   if (targetF >= 1) { boomClear += dt; if (boomClear < 0.35) targetF = boomF; } else boomClear = 0;
   boomF += (targetF - boomF) * (1 - Math.exp(-dt * (targetF < boomF ? 14 : 3.5)));
+  // count each blocked stretch once, not sixty times a second
+  if (boomF < 0.999) camBlockedT += dt;
+  else if (camBlockedT > 0) { stats.cameraBlocked(camBlockedT); camBlockedT = 0; }
   const dist = view.dist * boomF, height = view.height * boomF;
   const desired = new THREE.Vector3(b.x - f.x * dist, b.y + height, b.z - f.z * dist);
   const a = 1 - Math.exp(-dt * (desired.distanceTo(eye) < camera.position.distanceTo(eye) ? 12 : 3.5));
@@ -531,8 +545,10 @@ function frame(now) {
   if (!paused && !menuOpen) simulate(dt);
   updateBanner(); pumpToasts(); voice.tick();
   animate(dt);
+  stats.save();
   post.render(scene, camera);
 }
+addEventListener('pagehide', () => { stats.session(); stats.save(true); });
 
 // ---------- boot
 camera.position.set(b.x, b.y + 3, b.z - 7); camLook.set(b.x, b.y, b.z + 3);
@@ -548,6 +564,8 @@ window.__bgHide = () => { const rel = { x: b.x, y: b.y - gy(b.x, b.z), z: b.z };
 window.__bg = () => ({ seed, flowers: chapter.flowers.map(f => [f.id, f.x, f.z]), voiceOn: voice.enabled, speaking: voice.speaking, speech: voice.state, b, ms, enc, chase, landing, trap, paused, menuOpen, cardStage, chapter: chapter.id, track: audio.currentTrack, fenceRadius, windVec, sunsetLeft, weather: { heading: weather.heading, strength: weather.strength, gust: weather.gust, shower: weather.shower }, ground: gy(b.x, b.z), time: +time.toFixed(1) });
 window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
 window.__bgVoice = voice;
+window.__bgStats = () => stats;
+window.__bgBoom = () => boomF;
 window.__bgAudio = audio;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };

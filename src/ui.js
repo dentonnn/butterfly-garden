@@ -8,7 +8,8 @@ function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.
 const describeHelper = (v) => v < 0.3 ? 'free flight' : v < 1 ? 'a little' : v < 1.8 ? 'lots' : 'nearly flies itself';
 
 export function createUI({ chapter, chapters = [], settings = { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true },
-  onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume, onNarration = () => {}, onShuffle = () => {}, onShadows = () => {} }) {
+  onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume, onNarration = () => {}, onShuffle = () => {}, onShadows = () => {},
+  onLearning = () => {}, onCopyStats = () => {} }) {
   const root = document.getElementById('overlay');
 
   // ---------- HUD
@@ -71,6 +72,11 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const shBtn = el('button', 'small' + (settings.shadows !== false ? ' on' : ''), settings.shadows !== false ? 'On' : 'Off'); mNar.appendChild(shBtn); menu.appendChild(mNar);
   shBtn.onclick = () => { const v = !shBtn.classList.contains('on'); shBtn.classList.toggle('on', v); shBtn.textContent = v ? 'On' : 'Off'; onShadows(v); };
   narBtn.onclick = () => { const v = !narBtn.classList.contains('on'); narBtn.classList.toggle('on', v); narBtn.textContent = v ? 'On' : 'Off'; onNarration(v); };
+  const mLearn = el('div', 'row'); mLearn.appendChild(el('span', null, '📊 Learning data'));
+  const learnBtn = el('button', 'small' + (settings.learning !== false ? ' on' : ''), settings.learning !== false ? 'On' : 'Off'); mLearn.appendChild(learnBtn);
+  const copyBtn = el('button', 'small', 'Copy report'); copyBtn.title = 'Where she got stuck, for the next polish round'; mLearn.appendChild(copyBtn); menu.appendChild(mLearn);
+  learnBtn.onclick = () => { const v = !learnBtn.classList.contains('on'); learnBtn.classList.toggle('on', v); learnBtn.textContent = v ? 'On' : 'Off'; onLearning(v); };
+  copyBtn.onclick = () => onCopyStats();
   const mBottom = el('div', 'row');
   const shuffleBtn = el('button', 'small', '🎲 Shuffle garden'); shuffleBtn.title = 'A new layout for this chapter'; mBottom.appendChild(shuffleBtn); shuffleBtn.onclick = () => onShuffle();
   const restartBtn = el('button', 'small', 'Restart chapter'); mBottom.appendChild(restartBtn); restartBtn.onclick = () => onRestart();
