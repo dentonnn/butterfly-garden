@@ -30,27 +30,27 @@ The game currently tells a story in fragments: mission cards, gift text, end not
 
 ## The spine
 
-**Pip** is a small butterfly in a garden. (Name is a proposal; alternatives: Poppy, Lulu, Moth. Change freely.)
+**Butter** is a small butterfly in a garden. (Named by the author, 2026-11-02.)
 
-| Chapter | Pip's want | What the chapter is, in her words | How the missions dress it |
+| Chapter | Butter's want | What the chapter is, in her words | How the missions dress it |
 |---|---|---|---|
-| Intro (title) | To meet the garden | "This is Pip. She lives in a garden under a big sky. The flowers are waking up." | Title card narration |
+| Intro (title) | To meet the garden | "This is Butter. She lives in a garden under a big sky. The flowers are waking up." | Title card narration |
 | Spring | To wake the flowers | "The flowers are shy. They need a sip to open." | Each flower visit is "wake a sleepy flower"; gifts are things the garden gives back. |
-| Autumn | To fly with her friends | "The wind is taking the leaves. Pip's friends are flying to a far meadow." | Wind, sunset and kite missions become the journey; the meadow flight is the destination. |
-| Winter | To fill the pantry | "The nights are long. Pip fills the pantry so the garden has food till spring." | Deliveries are jars for the pantry; the kite at the end is the last hard flight home. |
-| The Bush | To find the secret world | "One day a buddleia flower opened like a door. Pip went inside." | The macro world is the secret; the wasp is its guardian hum. |
+| Autumn | To fly with her friends | "The wind is taking the leaves. Butter's friends are flying to a far meadow." | Wind, sunset and kite missions become the journey; the meadow flight is the destination. |
+| Winter | To fill the pantry | "The nights are long. Butter fills the pantry so the garden has food till spring." | Deliveries are jars for the pantry; the kite at the end is the last hard flight home. |
+| The Bush | To find the secret world | "One day a buddleia flower opened like a door. Butter went inside." | The macro world is the secret; the wasp is its guardian hum. |
 | Finale | To come home | "Spring came back. A tiny egg opened, and a new butterfly said hello." | Ties spring's egg, winter's bud, and the bush's party together. |
 
 ## Cutscene list
 
 Each beat = one narration line + a staged picture. Lines are 4–8 words. Total per scene ≤ 20 s at narrator pace.
 
-1. **intro (title screen, before Start)** — 4 beats. Camera drifts over the garden at dawn; flowers are closed buds; Pip flutters into frame; a bud opens as the last line lands.
-2. **spring-open** — 3 beats. Pip lands on a bud; it opens; the garden brightens.
+1. **intro (title screen, before Start)** — 4 beats. Camera drifts over the garden at dawn; flowers are closed buds; Butter flutters into frame; a bud opens as the last line lands.
+2. **spring-open** — 3 beats. Butter lands on a bud; it opens; the garden brightens.
 3. **autumn-open** — 3 beats. Leaves blow; friends gather at the hedge; the hedge gap glows.
-4. **winter-open** — 3 beats. Frost; pantry jars empty; Pip tucks in; one camellia glows.
+4. **winter-open** — 3 beats. Frost; pantry jars empty; Butter tucks in; one camellia glows.
 5. **bush-open (unlock)** — 3 beats. The buddleia spike opens like a door; the camera dives into the macro world; everything is enormous.
-6. **finale (after the bush)** — 4 beats. Spring garden, the egg opens, a new butterfly, the friends gather, Pip leads them.
+6. **finale (after the bush)** — 4 beats. Spring garden, the egg opens, a new butterfly, the friends gather, Butter leads them.
 
 ## Shipped scaffolding (2026-11-02)
 
@@ -65,12 +65,22 @@ Before the cutscenes, a counting layer went in from the first play session: thre
 - Pause menu gets **Watch story again** (replays the current chapter's opening scene).
 - Cutscenes never run during a flight; they run from the title card and between chapters.
 
-## Questions for the author (answer when you read this; nothing is built until then)
+## Decisions (answered by the author, 2026-11-02)
 
-1. Name: Pip, Poppy, Lulu, or something else?
-2. Is the "friends fly to the meadow in autumn" beat right, or should autumn end at home rather than the meadow?
-3. Should the bush cutscene reveal that the wasp is a *guardian* (a soft character) or stay a faceless danger?
-4. Finale: new butterfly hatches (spring's egg) — is that the ending you want for her, or should Pip simply fly home to rest?
+1. **Name: Butter.**
+2. **Autumn ends at home** after the meadow trip ("and back" stays in the story).
+3. **The wasp is scary but neutral.** It does not hunt her. It guards the bush and gets angry if she comes too close to what it is guarding. Keep a hook for making it a character later; do not make it a villain.
+4. **The finale is the egg hatching** into a new butterfly.
+5. **Cutscenes:** ≤ 20 s, narration auto-advances, Enter/Space skips, nothing else skips.
+6. **Mission cards are dressed as story beats and made front and centre:** a large panel with a big picture glyph, one short line, the target colour, and the firefly on the card. Text stays short enough to be read aloud.
+
+### The wasp, precisely
+
+The fiction: a cross, busy guardian. It does not seek Butter out; it reacts when she trespasses near the flower it guards. This phase changes **narration and framing only** ("A wasp! It is cross. Stay away and hide on the leaf."), because the current trigger fires when she is *far* from her target. The mechanical change — trigger the encounter by proximity to the guarded flower instead of by distance from the target — is the **hook**: a separate, testable change for the next cycle, not part of this phase.
+
+### Cards, precisely
+
+A mission card becomes a story beat: a wide glass panel, a large glyph of the target flower, one short sentence in big type, the target's colour as an accent, and the firefly drifting across the panel. Same button, same keyboard behaviour. This is a UI change only; no new art assets.
 
 ## Acceptance (when built)
 
