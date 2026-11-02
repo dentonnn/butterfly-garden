@@ -29,8 +29,8 @@ test('every catalogue line has a clip recorded from its current text', () => {
 
 test('the manifest names the voice and the catalogue size', () => {
   assert.ok(manifest.voice, 'manifest.voice is empty');
-  assert.equal(Object.keys(lines).length, 145);
-  assert.equal(Object.keys(manifest.lines ?? {}).length, 145);
+  assert.equal(Object.keys(lines).length, 149);
+  assert.equal(Object.keys(manifest.lines ?? {}).length, 149);
 });
 
 test('no orphan clips are left behind', () => {

@@ -25,6 +25,16 @@
 - `modeFloor` was added during Task 1 rather than Task 3 — same file, same commit range; no interface change.
 - **An independent review pass found 8 Important + 2 Minor issues, all fixed** (hysteresis latch, stall resets, blocked-metric accuracy, Kokoro catalogue freshness, restored control words in the narration, per-mission stats, live sitting in the report, guarded `localStorage`, exact word limits, clipboard fallback). Details in the validation record. Suite is 140/140.
 
+## Follow-up iteration (after her first play session)
+
+Her first three observed frictions were all about comprehension, and were built the same day:
+
+1. **Orientation** — a firefly guide now hovers ~4 m ahead along the path to the target, the dotted path is always on (no gift needed), and the target beam stays.
+2. **Jarring blocking** — occluder opacity now eases over ~0.1 s instead of snapping, and the camera pull-in is gentler (rate 8 vs 14).
+3. **"What do I do?"** — three petal pips fill as she drinks, the narrator counts each sip ("One!", "Two!", "Three! Fly home!"), the firefly is introduced on every card ("Follow the firefly!"), and rewards get a star burst. Counting is story-tier so it cannot be dropped; the story queue holds four.
+
+Four new lines (`follow`, `count1`, `count2`, `count3`) were written and recorded; catalogue is 149 clips. Tests: 145/145.
+
 ## What needs you (in order)
 
 1. **Watch her play once (~10 min).** Learning data is on by default. Pause → **Copy report**, paste it into the chat with anything you noticed (what frustrated her, what she ignored, what she asked you to do). That gives us the top-three polish items — the only part of Part 1 not done, because it is observation-dependent.

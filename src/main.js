@@ -16,6 +16,7 @@ import { createPost } from './style.js';
 import { normalizeSave } from './save.js';
 import { createStats, makeStallTracker } from './stats.js';
 import { cameraView, boomFactor, modeFloor, shouldRelease } from './camera.js';
+import { guidePoint } from './guide.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -74,6 +75,13 @@ function ensureFriends(n) { friendCount = Math.max(friendCount, n); while (frien
 const bird = makeBird(); bird.group.visible = false; scene.add(bird.group);
 const wasp = makeWasp(); wasp.group.visible = false; scene.add(wasp.group);
 const dragonfly = makeDragonfly(); scene.add(dragonfly.group);
+// a firefly that always leads the way: a character to follow, not an arrow to read
+const firefly = new THREE.Group();
+const ffCore = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfffbe0 }));
+const ffGlow = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe680, transparent: true, opacity: 0.55, depthWrite: false }));
+const ffHalo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.22, depthWrite: false }));
+const ffLight = new THREE.PointLight(0xffe9a8, 0.9, 7, 2);
+firefly.add(ffCore, ffGlow, ffHalo, ffLight); firefly.visible = false; scene.add(firefly);
 const kite = makeKite(); kite.group.visible = false; scene.add(kite.group);
 const allGifts = chapter.flowers.map(f => f.gift);
 
@@ -172,13 +180,15 @@ function showMissionCard() {
   cardStage = 'mission'; paused = true;
   const m = missionNow(); ui.showCard(m.card, 'Fly!'); refreshTarget();
   L(`card:${chapter.id}:${ms.missionIndex}`);
+  L('follow');
   const tr = getTrack(chapter.tracks[ms.missionIndex % chapter.tracks.length]); audio.setTrack(tr); ui.setTrackName(tr.name);
 }
 function refreshTarget() {
   const id = M.currentTargetId(ms, chapter);
   garden.setTarget(id);
   const f = id && id !== 'home' ? chapter.flowers.find(x => x.id === id) : null;
-  ui.setMission(ms.missionIndex, chapter.missions.length, f ? f.name : id === 'home' ? 'Home' : '—', f ? f.colour : 0xfff3a0);
+  const legs = missionNow()?.flowers.length ?? 3;
+  ui.setMission(ms.missionIndex, chapter.missions.length, f ? f.name : id === 'home' ? 'Home' : '—', f ? f.colour : 0xfff3a0, Math.min(ms.targetPos, legs), legs);
   const m = missionNow(); const legTarget = f ? id : null;
   const mant = m?.predators.find(p => p.type === 'mantis' && p.leg === ms.targetPos);
   const liz = m?.predators.find(p => p.type === 'lizard' && p.leg === ms.targetPos);
@@ -249,6 +259,10 @@ function landingBlocked() { return !!(enc && enc.hideType === 'fold' && enc.phas
 
 // ---------- events from the mission machine
 function handleEvents(events) {
+  // the count comes first: on a landing it is the clearest "you did one!" signal
+  const landed = events.find(e => e.type === 'target');
+  if (landed && landed.id && landed.id !== 'home') { if (ms.targetPos >= 1) L(`count${Math.min(ms.targetPos, 2)}`); }
+  else if (landed && landed.id === 'home') L('count3');
   for (const e of events) {
     switch (e.type) {
       case 'drink': audio.sfx('drink'); break;
@@ -257,10 +271,13 @@ function handleEvents(events) {
       case 'gift': audio.sfx('gift'); stats.gift(e.gift.id); say(`Gift: ${e.gift.name}`, e.gift.desc, 6000); ui.setGifts(ms.gifts, allGifts); L(`gift:${e.gift.id}`); break;
       case 'fact': say(e.title, e.text, 5000); L(`fact:${chapter.id}:${e.flowerId ?? ''}`); break;
       case 'music': audio.unlock(e.layer); break;
-      case 'tank-full': say('Tank full!', 'Time to fly home.'); L('home'); break;
-      case 'target': refreshTarget(); if (e.id && e.id !== 'home') L(`goto:${chapter.id}:${e.id}`); break;
+      case 'tank-full': say('Tank full!', 'Time to fly home.'); break;
+      case 'target':
+        refreshTarget();
+        if (e.id && e.id !== 'home') L(`goto:${chapter.id}:${e.id}`);
+        break;
       case 'pantry': garden.setPantry(e.value); ui.setPantry(e.value, e.total); L('pantry'); break;
-      case 'reward': applyReward(e.reward.effect); audio.sfx('fanfare'); L(`reward:${chapter.id}:${ms.missionIndex - (ms.phase === 'chapter-done' ? 0 : 1)}`, { interrupt: true }); break;
+      case 'reward': applyReward(e.reward.effect); ui.celebrate(); audio.sfx('fanfare'); L(`reward:${chapter.id}:${ms.missionIndex - (ms.phase === 'chapter-done' ? 0 : 1)}`, { interrupt: true }); break;
       case 'card': pendingCard = e.text; break;
       case 'mission-complete': stats.mission(ms.missionIndex); save(); break;
       case 'chapter-done': save(); break;
@@ -472,7 +489,16 @@ function animate(dt) {
   if (trap) hero.group.position.x += Math.sin(time * 30) * 0.05;
 
   const target = paused ? null : targetPoint();
-  garden.updatePath(b, target, ms.gifts.includes('scent') || ms.gifts.includes('compass') || ms.gifts.includes('greenpath'));
+  // the dotted path is always on: orientation first, gifts make it brighter
+  garden.updatePath(b, target, true);
+  if (target && !landing && !paused) {
+    const gp = guidePoint(b, target);
+    if (gp) {
+      firefly.visible = true;
+      firefly.position.set(gp.x, gp.y + Math.sin(time * 2.2) * 0.12, gp.z);
+      ffHalo.scale.setScalar(1 + 0.18 * Math.sin(time * 5));
+    } else firefly.visible = false;
+  } else firefly.visible = false;
 
   const hunterIsDragonfly = enc && encType === 'dragonfly';
   const hunterIsWasp = enc && encType === 'wasp';
@@ -526,7 +552,7 @@ function animate(dt) {
   if (targetF < boomF - 1e-4) boomReleasing = false;
   else if (!boomReleasing && shouldRelease(boomF, targetF, span)) boomReleasing = true;
   if (!boomReleasing && targetF > boomF) targetF = boomF;
-  boomF += (targetF - boomF) * (1 - Math.exp(-dt * (targetF < boomF ? 14 : 3.5)));
+  boomF += (targetF - boomF) * (1 - Math.exp(-dt * (targetF < boomF ? 8 : 3.5)));
   // count each blocked stretch once, not sixty times a second, and only while she is actually flying
   const active = !paused && !menuOpen;
   const dist = view.dist * boomF, height = view.height * boomF;
@@ -535,7 +561,7 @@ function animate(dt) {
   camera.position.lerp(desired, a);
   camLook.lerp(new THREE.Vector3(b.x + f.x * view.look * boomF, b.y + 0.3, b.z + f.z * view.look * boomF), a);
   camera.lookAt(camLook);
-  const faded = garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z));
+  const faded = garden.fadeOccluders(camera.position, new THREE.Vector3(b.x, b.y, b.z), dt);
   if (active && (boomF < 0.999 || faded)) camBlockedT += dt;
   else if (camBlockedT > 0) { stats.cameraBlocked(camBlockedT); camBlockedT = 0; }
   garden.setViewer(camera.position);
@@ -574,6 +600,7 @@ window.__bgWeather = (patch) => { weather = { ...weather, ...patch }; };
 window.__bgVoice = voice;
 window.__bgStats = () => ({ ...stats, report: () => { flushBlock(); return stats.report(); }, store: () => stats.store() });
 window.__bgBoom = () => boomF;
+window.__bgGuide = () => ({ visible: firefly.visible, pos: [ +firefly.position.x.toFixed(2), +firefly.position.y.toFixed(2), +firefly.position.z.toFixed(2) ] });
 window.__bgAudio = audio;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };

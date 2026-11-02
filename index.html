@@ -15,6 +15,13 @@
   .tank > div { height: 100%; width: 50%; background: linear-gradient(90deg, #d99a3a, var(--amber2)); transition: width 0.3s; }
   .tank.low > div { background: linear-gradient(90deg, #c0483f, #e0806f); }
   .label { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+  .legs { display: inline-flex; gap: 5px; margin-right: 2px; }
+  .leg { width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,0.22); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); transition: background 0.25s, box-shadow 0.25s; }
+  .leg.on { background: #ffd166; box-shadow: 0 0 9px rgba(255,209,102,0.9); }
+  .label .dim { opacity: 0.55; font-weight: 500; margin-left: 2px; }
+  #overlay > .star { position: absolute; inset: 0; display: grid; place-items: center; font-size: 132px; pointer-events: none; opacity: 0; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.35)); }
+  #overlay > .star.show { animation: star-pop 1.3s ease-out; }
+  @keyframes star-pop { 0% { opacity: 0; transform: scale(0.4) rotate(-18deg); } 22% { opacity: 1; transform: scale(1.15) rotate(4deg); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.25); } }
   .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
   .gifts { display: flex; gap: 6px; }
   .gift { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid var(--line); display: grid; place-items: center; font-size: 17px; opacity: 0.35; filter: grayscale(1); }

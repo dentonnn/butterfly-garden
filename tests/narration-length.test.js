@@ -22,5 +22,5 @@ test('ids and texts are non-empty and unique per id', () => {
     assert.ok(!seen.has(id), `duplicate id ${id}`);
     seen.add(id);
   }
-  assert.equal(LINES.length, 145, `catalogue size changed: ${LINES.length}`);
+  assert.equal(LINES.length, 149, `catalogue size changed: ${LINES.length}`);
 });

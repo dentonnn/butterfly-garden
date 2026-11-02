@@ -52,6 +52,10 @@ Each beat = one narration line + a staged picture. Lines are 4–8 words. Total 
 5. **bush-open (unlock)** — 3 beats. The buddleia spike opens like a door; the camera dives into the macro world; everything is enormous.
 6. **finale (after the bush)** — 4 beats. Spring garden, the egg opens, a new butterfly, the friends gather, Pip leads them.
 
+## Shipped scaffolding (2026-11-02)
+
+Before the cutscenes, a counting layer went in from the first play session: three petal pips that fill as she drinks, the narrator counting each sip, and a firefly guide that always leads to the next flower. This gives the story something concrete to hang a plot on ("do three things, then go home") without any cutscene code.
+
 ## System shape (for the plan, not built yet)
 
 - New `src/story.js`: `SCENES` data (beats: `{ text, seconds, camera: { from, to, look }, stage: 'bud-open' | 'leaves' | 'frost' | 'door' | 'hatch' }`).

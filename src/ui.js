@@ -105,6 +105,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   root.appendChild(banner);
 
   const flashEl = el('div', 'flash'); root.appendChild(flashEl);
+  const starEl = el('div', 'star', '⭐'); root.appendChild(starEl);
   const end = el('div', 'card'); end.hidden = true; root.appendChild(end);
 
   return {
@@ -116,8 +117,9 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
       gifts.innerHTML = '';
       for (const g of all) { const d = el('div', 'gift' + (ids.includes(g.id) ? ' on' : ''), GIFT_ICON[g.id] ?? '★'); d.title = g.name; gifts.appendChild(d); }
     },
-    setMission(i, n, targetName, colour) {
-      label.innerHTML = `<span>Mission ${i + 1} of ${n}</span> · <span class="dot" style="background:#${(colour ?? 0xffffff).toString(16).padStart(6, '0')}"></span><span>Fly to: ${targetName}</span>`;
+    setMission(i, n, targetName, colour, legsDone = 0, legsTotal = 3) {
+      const legs = Array.from({ length: legsTotal }, (_, k) => `<span class="leg${k < legsDone ? ' on' : ''}"></span>`).join('');
+      label.innerHTML = `<span class="legs">${legs}</span><span class="dot" style="background:#${(colour ?? 0xffffff).toString(16).padStart(6, '0')}"></span><span>Fly to: ${targetName}</span><small class="dim">  ${i + 1}/${n}</small>`;
     },
     showCard(text, button = 'Fly!') { cardText.textContent = text; cardBtn.textContent = button; card.hidden = false; },
     hideCard() { card.hidden = true; },
@@ -132,6 +134,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
       banner.hidden = false; banner.className = `banner ${kind}`; bannerText.textContent = text; bar.hidden = kind !== 'encounter';
     },
     setBannerProgress(p) { bar.firstChild.style.width = `${Math.round((1 - p) * 100)}%`; },
+    celebrate() { starEl.classList.remove('show'); void starEl.offsetWidth; starEl.classList.add('show'); },
     flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = '0.85'; requestAnimationFrame(() => { flashEl.style.transition = 'opacity 0.6s'; flashEl.style.opacity = '0'; }); },
     setDiscoveries(list) {
       discList.innerHTML = list.length ? '' : '<li>Nothing yet. Fly to a flower!</li>';

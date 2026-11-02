@@ -14,10 +14,11 @@ No install, no build. Chrome refuses ES modules over `file://`, which is the onl
 - Enter or Space presses the button on any card (Start, Fly!, Next, Resume), so the whole game can be played from the keyboard.
 - SHIFT flies faster (drains nectar faster), Z flies slower, the mouse wheel sets a cruising speed. The blue/orange gauge shows speed.
 - SPACE folds wings and holds still. Use it on a glowing leaf when a bird comes.
-- Follow the dotted path to the lit flower. Drink from three flowers, fly home.
+- A firefly always leads the way along the dotted path to the next flower. Drink from three flowers, then fly home.
 - "Helper wings" on the title screen sets how much the butterfly flies itself.
 - ESC (or the ⏸ button) pauses: helper wings, sound volume and mute, next music track, chapter select, restart chapter.
-- The camera shortens its boom when a leaf or tree gets between you and her, and fades whatever still blocks the view, so she is never hidden for long.
+- The camera shortens its boom when a leaf or tree gets between you and her, and eases whatever still blocks the view out of the way, so she is never hidden for long.
+- Three big pips in the HUD fill one by one as she drinks, and the narrator counts aloud: "One… two… three! Fly home!"
 - Chapters: `?chapter=spring|autumn|winter|bush` in the URL, or the chapter buttons on the title and pause screens. Progress is saved per chapter. The bonus chapter unlocks after all three seasons are done (the 🔒 button still lets you in).
 
 ## Chapters

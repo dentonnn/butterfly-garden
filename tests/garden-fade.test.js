@@ -58,3 +58,20 @@ test('fading is deeper than before, and an off-centre butterfly still clears the
   assert.ok(Math.abs(canopy.material.opacity - 0.12) < 1e-6, `opacity ${canopy.material.opacity}`);
   assert.equal(canopy.children.find(ch => ch.name === 'outline')?.visible, false);
 });
+
+test('fading eases in over a few frames instead of snapping', () => {
+  const g = gardenFor();
+  const canopy = g.occluders.find(o => o.geometry.type === 'IcosahedronGeometry' && !o.userData.hedge);
+  canopy.geometry.computeBoundingSphere();
+  const c = new THREE.Vector3(); canopy.getWorldPosition(c);
+  const camera = c.clone().add(new THREE.Vector3(0, 0, 30));
+  const to = c.clone().add(new THREE.Vector3(0, 0, -30));
+  g.fadeOccluders(camera, to, 1 / 60);
+  const first = canopy.material.opacity;
+  assert.ok(first > 0.12 && first < 1, `first frame ${first} should be part-way, not a snap`);
+  for (let i = 0; i < 60; i++) g.fadeOccluders(camera, to, 1 / 60);
+  assert.ok(Math.abs(canopy.material.opacity - 0.12) < 0.02, `settled at ${canopy.material.opacity}`);
+  // and it eases back out again
+  g.fadeOccluders(camera, c.clone().add(new THREE.Vector3(0, 60, 0)), 1 / 60);
+  assert.ok(canopy.material.opacity > 0.12 && canopy.material.opacity < 0.9, `returning ${canopy.material.opacity}`);
+});

@@ -296,7 +296,7 @@ export function buildGarden(scene, chapter) {
     flowers, leafMeshes, hazardMeshes, homeGlow,
     homePos: { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z) + 2.6, z: chapter.home.z },
     gy, hollows, occluders,
-    fadeOccluders(rayFrom, rayTo) {
+    fadeOccluders(rayFrom, rayTo, dt = null) {
       // anything between the camera and the butterfly turns translucent for this frame.
       // Three parallel rays (centre plus a wingspan either side) catch a canopy that only
       // clips an edge of her, which a single centre ray would miss.
@@ -317,7 +317,10 @@ export function buildGarden(scene, chapter) {
         const inside = !hits.has(o) && visible(o) && camBox.setFromObject(o).expandByScalar(0.05).containsPoint(rayFrom);
         const hit = hits.has(o) || inside, want = hit ? 0.12 : 1;
         if (hit) any = true;
-        if (o.material.opacity !== want) o.material.opacity = want;
+        // ease, so foliage does not blink; a null dt (unit tests, tools) snaps
+        const k = dt == null ? 1 : 1 - Math.exp(-dt / 0.10);
+        const next = Math.abs(o.material.opacity - want) < 0.005 ? want : o.material.opacity + (want - o.material.opacity) * k;
+        if (o.material.opacity !== next) o.material.opacity = next;
         for (const c of o.children) if (c.name === 'outline') c.visible = !hit;
       }
       return any;

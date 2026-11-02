@@ -64,6 +64,10 @@ const SYSTEM = {
   night: 'Too cold! Sleep and try tomorrow.',
   pantry: 'Another jar for the pantry. Well done!',
   boost: 'Shift speeds up. Z slows down.',
+  follow: 'Follow the firefly!',
+  count1: 'One! Lovely.',
+  count2: 'Two! Almost there.',
+  count3: 'Three! Fly home!',
   start: 'Follow the dotted path.',
 };
 

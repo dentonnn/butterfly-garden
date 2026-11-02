@@ -49,11 +49,11 @@ test('urgent lines jump ahead of story lines, drop waiting hints, and never cut 
   assert.equal(r.played.at(-1)[0], 'goto:spring:lantana', 'the story line still plays afterwards');
 });
 
-test('a newer goto replaces an older queued goto; the story queue holds two', () => {
+test('a newer goto replaces an older queued goto; the story queue holds four', () => {
   const r = rig(); r.s.request('reward:spring:0'); r.s.request('goto:spring:lantana'); r.s.request('goto:spring:hibiscus');
   assert.deepEqual(r.s.state.queue, ['goto:spring:hibiscus']);
   r.s.request('card:spring:1'); r.s.request('home'); r.s.request('gift:sunwings');
-  assert.equal(r.s.state.queue.length, 2);
+  assert.equal(r.s.state.queue.length, 4);
 });
 
 test('teaching lines play into silence, are held while busy, and expire', () => {
@@ -70,4 +70,8 @@ test('ambient remarks only into silence and spaced out', () => {
   r.at(2); r.s.ended(); r.at(3); r.s.request('thermal'); assert.equal(r.played.length, 1, 'too soon after the last line');
   r.at(2 + AMBIENT_SPACING); r.s.request('thermal'); assert.equal(r.played.length, 2);
   r.s.request('rain'); assert.equal(r.played.length, 2, 'never queued');
+});
+
+test('counting and the follow cue always play as story, never as droppable hints', () => {
+  for (const id of ['follow', 'count1', 'count2', 'count3']) assert.equal(priorityOf(id), 1, id);
 });
