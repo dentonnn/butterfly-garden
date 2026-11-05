@@ -134,7 +134,7 @@ function startScene(id, after = null) {
   ui.setHudVisible(false);
   paused = true;
   garden.resetFade();
-  cut = { scene, anchor, wasPaused, player: null };
+  cut = { scene, anchor, wasPaused, savedB: b, player: null };
   cut.player = createPlayer(scene, {
     onBeat: (i) => {
       const beat = scene.beats[i];
@@ -152,10 +152,10 @@ function startScene(id, after = null) {
 function endScene() {
   if (!cut) return;
   const wasPaused = cut.wasPaused;
+  if (cut.savedB) b = cut.savedB;   // a replay must not move her mid-flight
   cut = null;
   ui.hideStory();
   ui.setHudVisible(true);
-  garden.storyStage('buds-open');
   paused = wasPaused;
   const after = pendingAfterStory; pendingAfterStory = null;
   if (after) after();
