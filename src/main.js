@@ -110,7 +110,7 @@ let appliedRewards = [];
 let lastBanner = '';
 let fenceRadius = chapter.fenceRadius, windVec = null, sunsetLeft = null, sunsetTotal = null;
 let boomF = 1, boomClear = 0, boomReleasing = false, camBlockedT = 0;
-let cut = null, pendingAfterStory = null, finaleShown = false;
+let cut = null, pendingAfterStory = null, finaleShown = false, introShown = false;
 const toastQ = []; let toastBusyUntil = 0;
 function say(title, text, ms = 4500) { toastQ.push({ title, text, ms }); }
 function pumpToasts() { if (time < toastBusyUntil || !toastQ.length) return; const t = toastQ.shift(); ui.toast(t.title, t.text, t.ms); toastBusyUntil = time + t.ms / 1000 + 0.3; }
@@ -121,26 +121,29 @@ function clearToasts() { toastQ.length = 0; toastBusyUntil = 0; ui.hideToast(); 
 function storyAnchor(scene) {
   const a = scene.anchor ?? 'home';
   if (a === 'pond') return { x: chapter.pond.x, y: gy(chapter.pond.x, chapter.pond.z) + 1, z: chapter.pond.z };
-  if (a.startsWith('flower:')) { const st = garden.flowers.get(a.slice(7)); if (st) return { x: st.data.x, y: st.data.gy + 0.8, z: st.data.z }; }
-  if (a.startsWith('hazard:')) { const h = HZ.find(x => x.id === a.slice(7)); if (h) return { x: h.x, y: gy(h.x, h.z), z: h.z }; }
+  if (a.startsWith('flower:')) { const st = garden.flowers.get(a.slice(7)); return st ? { x: st.data.x, y: st.data.gy + 0.8, z: st.data.z } : null; }
+  if (a.startsWith('hazard:')) { const h = HZ.find(x => x.id === a.slice(7)); return h ? { x: h.x, y: gy(h.x, h.z), z: h.z } : null; }
   return { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z), z: chapter.home.z };
 }
 function startScene(id, after = null) {
   const scene = SCENES[id];
   if (!scene || cut) return false;
   const anchor = storyAnchor(scene);
+  if (!anchor) { console.warn(`[story] ${id} has no anchor in ${chapter.id}; scene skipped`); return false; }
   const wasPaused = paused;
   pendingAfterStory = after;
   ui.setHudVisible(false);
   paused = true;
   garden.resetFade();
-  cut = { scene, anchor, wasPaused, savedB: b, player: null };
+  voice.stop();
+  cut = { scene, anchor, wasPaused, savedB: b, stage: garden.snapshotStage(), player: null };
   cut.player = createPlayer(scene, {
     onBeat: (i) => {
       const beat = scene.beats[i];
       if (beat.stage && beat.stage !== 'none') garden.storyStage(beat.stage, true);
       const face = Math.atan2(anchor.x - (anchor.x + 1.8), anchor.z - (anchor.z + 1.8));
       b = { ...b, x: anchor.x + 1.8, y: anchor.y + 2.2, z: anchor.z + 1.8, heading: face, vy: 0, turnRate: 0 };
+      if (scene.id === 'finale' && i === 2) ensureFriends(1);
       ui.showStory(beat.text);
       L(`scene:${scene.id}:${i}`);
     },
@@ -153,7 +156,9 @@ function endScene() {
   if (!cut) return;
   const wasPaused = cut.wasPaused;
   if (cut.savedB) b = cut.savedB;   // a replay must not move her mid-flight
+  garden.restoreStage(cut.stage);   // skipping must not leave the garden staged
   cut = null;
+  voice.stop();
   ui.hideStory();
   ui.setHudVisible(true);
   paused = wasPaused;
@@ -216,8 +221,12 @@ const ui = createUI({
     ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries);
     const play = () => { if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); };
     const open = SCENES[`${chapter.id}-open`];
-    if (!canContinue && shouldPlayOpen(open, { missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries }) && startScene(open.id, play)) return;
-    play();
+    const afterIntro = () => {
+      if (!canContinue && shouldPlayOpen(open, { missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries }) && startScene(open.id, play)) return;
+      play();
+    };
+    if (!canContinue && !introShown) { introShown = true; if (startScene('intro', afterIntro)) return; }
+    afterIntro();
   },
   onNewGame: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onFly: () => {
@@ -603,6 +612,11 @@ function animate(dt) {
   }
   if (cut) {
     const shot = cameraAt(cut.scene, cut.anchor, cut.player.t);
+    const eye = { x: cut.anchor.x, y: cut.anchor.y + 2, z: cut.anchor.z };
+    for (let i = 0; i < 5; i++) {
+      if (!Number.isFinite(garden.occlusionDistance(eye, shot.position))) break;
+      shot.position.y += 2.5;
+    }
     camera.position.set(shot.position.x, shot.position.y, shot.position.z);
     camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
     garden.setViewer(camera.position);
@@ -642,8 +656,9 @@ function animate(dt) {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
-  if (cut) cut.player.tick(dt);
+  const rawDt = Math.min(0.5, Math.max(0, (now - last) / 1000));
+  const dt = Math.min(0.05, rawDt); last = now; time += dt;
+  if (cut) cut.player.tick(rawDt);
   if (!paused && !menuOpen) simulate(dt);
   {
     const goal = targetPoint();
@@ -664,7 +679,6 @@ const canContinue = load();
 ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); ui.setTank(ms.tank); refreshTarget();
 if (chapter.goal) { ui.setPantry(ms.pantry, chapter.goal.deliveries); garden.setPantry(ms.pantry); }
 ui.showTitle({ canContinue });
-if (!canContinue) { ui.hideTitle(); startScene('intro', () => ui.showTitle({ canContinue })); }
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.

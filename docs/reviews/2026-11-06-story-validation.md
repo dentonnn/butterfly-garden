@@ -47,6 +47,23 @@ Screenshots: `docs/reviews/story-2026-11-06/` (`intro-scene.png`, `spring-scene.
 - The intro plays only when there is no save; a continued save goes straight to the title, as specified.
 - The finale runs once per page, before the bush end screen.
 
+## Review fix pass (same day)
+
+An independent whole-branch review found 2 Critical and 5 Important issues. All were fixed with tests; suite is **161/161**.
+
+| Finding | Fix |
+|---|---|
+| Stages leaked: skipping `spring-open` after beat 1 left every flower closed and the mission unwinnable | `garden.snapshotStage()` / `restoreStage()` capture openness, pantry, snow and wind at scene start and restore on every exit, including skip and replay; test `a scene can be rolled back without changing flower openness or the pantry` |
+| The boot-time intro could not speak (browser autoplay) | the intro now plays when Start is pressed — a real gesture — before the chapter opening; boot stays silent |
+| Scene lines were droppable teaching-tier and survived a skip | `scene` is story tier and excluded from the same-prefix replacement; `voice.stop()` on scene start and end; test `scene beats queue as story and never replace each other` |
+| Cinematic cameras could sit inside foliage | the shot raycasts to the anchor and climbs in 2.5 m steps until clear; the spring screenshot in this record was replaced with a clear one |
+| The bush door and the finale egg had no picture | new `door` cue lights the giant buddleia; `hatch` places the egg at home when the chapter has no milkweed (the finale runs in the bush); the egg cue moved to "The little egg is opening"; a friend joins on "Hello, new butterfly!" |
+| No firefly on the story card | CSS firefly drifts across big cards; plain cards hide it; UI test asserts it |
+| 20 s measured in capped simulation time | the scene player gets wall-clock time (capped at 0.5 s per frame); physics keeps its 0.05 s cap |
+| Minor: autumn lost "and back" | card is "To the meadow with our friends, then home!" and its clip was re-recorded |
+| Minor: a missing anchor silently fell back to home | anchors return `null`; `startScene` declines and warns |
+| Minor: planned `buds` on/off API | `storyStage('buds', on)` supported alongside the two explicit cues |
+
 ## What this record does not claim
 
 - No human listening check of the 24 new lines.

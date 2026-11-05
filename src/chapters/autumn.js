@@ -72,7 +72,7 @@ export const autumn = {
     { card: 'A big shadow! Fly through the old tree.',
       flowers: ['chrysanthemum', 'bidens', 'cosmos'], predators: [{ type: 'kite', mode: 'chase', leg: 1, holes: ['old-oak'] }],
       reward: { effect: 'kite-feather', card: 'The kite gave up! A feather for us.' } },
-    { card: 'To the meadow, with all our friends!',
+    { card: 'To the meadow with our friends, then home!',
       flowers: ['meadow-eupatorium', 'meadow-bidens', 'chrysanthemum'], wind: { heading: 1.57, strength: 2.2 }, sunset: 150, fenceRadius: 70,
       predators: [{ type: 'sparrow', mode: 'pass', leg: 2 }],
       reward: { effect: 'flock', card: 'We all flew together! Winter is coming.' } },

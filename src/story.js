@@ -37,7 +37,7 @@ export const SCENES = {
   'bush-open': {
     id: 'bush-open', anchor: 'flower:buddleia-spike', radius: [18, 7], height: [8, 3], angle: 0.4, sweep: 0.6,
     beats: [
-      { text: 'Look! A buddleia flower opens like a door.', seconds: 5, stage: 'none' },
+      { text: 'Look! A buddleia flower opens like a door.', seconds: 5, stage: 'door' },
       { text: 'Everything inside is enormous.', seconds: 4.5, stage: 'none' },
       { text: 'Come and see, Butter!', seconds: 4, stage: 'none' },
     ],
@@ -45,8 +45,8 @@ export const SCENES = {
   finale: {
     id: 'finale', anchor: 'home', radius: [12, 6], height: [6, 3], angle: -1.3, sweep: 0.4,
     beats: [
-      { text: 'Spring came back to the garden.', seconds: 4.5, stage: 'hatch' },
-      { text: 'The little egg is opening.', seconds: 4, stage: 'none' },
+      { text: 'Spring came back to the garden.', seconds: 4.5, stage: 'none' },
+      { text: 'The little egg is opening.', seconds: 4, stage: 'hatch' },
       { text: 'Hello, new butterfly!', seconds: 4, stage: 'none' },
       { text: 'Well done, Butter. What an adventure!', seconds: 4.5, stage: 'none' },
     ],

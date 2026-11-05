@@ -75,3 +75,9 @@ test('ambient remarks only into silence and spaced out', () => {
 test('counting and the follow cue always play as story, never as droppable hints', () => {
   for (const id of ['follow', 'count1', 'count2', 'count3']) assert.equal(priorityOf(id), 1, id);
 });
+
+test('scene beats queue as story and never replace each other', () => {
+  const r = rig(); r.s.request('card:spring:0'); r.s.request('scene:intro:0'); r.s.request('scene:intro:1'); r.s.request('scene:intro:2');
+  assert.deepEqual(r.s.state.queue, ['scene:intro:0', 'scene:intro:1', 'scene:intro:2'], 'scene beats must not replace one another');
+  assert.equal(priorityOf('scene:intro:1'), 1);
+});

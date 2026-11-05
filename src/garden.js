@@ -325,6 +325,21 @@ export function buildGarden(scene, chapter) {
       }
       return any;
     },
+    snapshotStage() {
+      return {
+        open: [...flowers.values()].filter(st => st.data.open !== false).map(st => st.data.id),
+        pantry: jars.filter(j => j.visible).length,
+        snow: !!snow?.visible,
+        wind,
+      };
+    },
+    restoreStage(snap) {
+      if (!snap) return;
+      garden.setOpen(snap.open ?? null);
+      garden.setPantry(snap.pantry ?? 0);
+      garden.setSnow(!!snap.snow);
+      garden.setWind(snap.wind ?? null);
+    },
     resetFade() {
       for (const o of occluders) {
         o.material.opacity = 1;
@@ -356,11 +371,22 @@ export function buildGarden(scene, chapter) {
     setShadows(on) { sun.castShadow = !!on; },
     // story beats drive small, reversible staging cues; unknown names are ignored
     storyStage(name, on = true) {
-      if (name === 'buds-closed') garden.setOpen([]);
+      if (name === 'buds') garden.setOpen(on ? null : []);
+      else if (name === 'buds-closed') garden.setOpen([]);
       else if (name === 'buds-open') garden.setOpen(null);
       else if (name === 'leaves') garden.setWind(on ? { x: 0.7, z: 0.3 } : null);
       else if (name === 'frost') { garden.setSnow(!!on); if (on) garden.setPantry(0); }
-      else if (name === 'hatch' && on) garden.applyReward('egg');
+      else if (name === 'door') {
+        const st = flowers.get('buddleia-spike');
+        if (st) { st.beam.visible = !!on; st.ring.visible = !!on; st.petalMat.emissive.setHex(on ? 0x664488 : 0x000000); }
+      }
+      else if (name === 'hatch' && on) {
+        // the finale runs inside the bush, where there is no milkweed: put the egg by home
+        const mw = flowers.get('milkweed');
+        if (mw) egg.position.set(mw.data.x + 0.35, mw.data.gy + mw.data.h * 0.45 + 0.1, mw.data.z);
+        else egg.position.set(chapter.home.x + 1.2, gy(chapter.home.x + 1.2, chapter.home.z + 1) + 0.55, chapter.home.z + 1);
+        egg.visible = true;
+      }
     },
     setPantry(n) { jars.forEach((j, i) => { j.visible = i < n; }); },
     placeMantis(id) { mantis.visible = !!id; if (id) { const f = flowers.get(id).data; mantis.position.set(f.x + 0.35, f.gy + f.h + 0.15, f.z); } },

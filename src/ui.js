@@ -95,6 +95,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   // ---------- story card, toast, banner, flash, end
   const card = el('div', 'card'); card.hidden = true;
   const cardGlyph = el('div', 'card-glyph'); cardGlyph.hidden = true; card.appendChild(cardGlyph);
+  const cardFly = el('span', 'card-firefly'); cardFly.hidden = true; card.appendChild(cardFly);
   const cardText = el('p'); card.appendChild(cardText);
   const cardBtn = el('button', 'big', 'Fly!'); card.appendChild(cardBtn);
   root.appendChild(card);
@@ -139,6 +140,7 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
       cardGlyph.hidden = !glyph;
       cardGlyph.style.setProperty('--accent', opts.colour != null ? `#${opts.colour.toString(16).padStart(6, '0')}` : 'rgba(232,180,90,0.5)');
       card.classList.toggle('big-story', !!opts.big || !!glyph);
+      cardFly.hidden = !opts.big;
       card.hidden = false;
     },
     hideCard() { card.hidden = true; },

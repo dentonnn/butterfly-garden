@@ -12,11 +12,11 @@
 ## What shipped
 
 - **Six scenes** in `src/story.js`: intro, spring-open, autumn-open, winter-open, bush-open, finale. Each ≤ 20 s, camera drifts around an anchor, narration auto-advances, Enter/Space skips, nothing else does.
-- **Triggers:** intro on a fresh boot (title hidden until it ends); the chapter's opening scene on a fresh Start only; the finale after the bush chapter, before its end screen; **Pause → Watch story again** replays the chapter scene.
+- **Triggers:** pressing Start plays the intro first (a real gesture, so narration is allowed to speak), then the chapter's opening scene on a fresh run; the finale after the bush chapter, before its end screen; **Pause → Watch story again** replays the chapter scene.
 - **Story-beat cards:** wide glass panel, flower glyph in the target's colour, one line, Fly!.
 - **Every mission card reworded** as a plot event; same flowers, rules, and numbers.
 - **Butter** named in intros, endings and scene text; 167 clips, Kokoro `af_heart`.
-- **Garden stage cues** (`storyStage`): buds close/open, leaves, frost, hatch.
+- **Garden stage cues** (`storyStage`): buds, leaves, frost, door, hatch — with a snapshot/restore so a skipped or replayed scene cannot leave the garden staged.
 
 ## What needs you
 

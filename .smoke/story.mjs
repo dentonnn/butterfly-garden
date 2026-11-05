@@ -15,20 +15,20 @@ await ev('localStorage.clear()'); await send('Page.reload', { ignoreCache: true 
 for (let i = 0; i < 60; i++) { if (await ev('typeof window.__bg === "function"')) break; await wait(250); }
 const out = {};
 await wait(800);
+out.atBoot = await ev('__bgStory()');
+out.titleAtBoot = await ev(`!document.querySelector('#overlay .card').hidden`);
+// Start is the gesture: the intro plays, then the chapter opening
+await ev(`document.querySelector('.card:not([hidden]) button.big').click()`);
+await wait(900);
 out.intro = await ev('__bgStory()');
 out.caption = await ev(`document.querySelector('.storybar p')?.textContent ?? null`);
-out.titleHidden = await ev(`document.querySelector('#overlay .card').hidden`);
 await shot('story-intro');
 // mashing arrows must not skip
 for (let i = 0; i < 6; i++) await key('ArrowLeft');
 await wait(300);
 out.afterMash = await ev('__bgStory()');
-// Enter skips to the title
-await key('Enter'); await wait(500);
-out.afterSkip = await ev('__bgStory()');
-out.titleShown = await ev(`!document.querySelector('#overlay .card').hidden`);
-// Start on a fresh save plays the chapter scene
-await ev(`document.querySelector('.card:not([hidden]) button.big').click()`); await wait(700);
+// Enter skips the intro and the chapter opening follows without another gesture
+await key('Enter'); await wait(700);
 out.openScene = await ev('__bgStory()');
 await shot('story-spring');
 await key('Enter'); await wait(500);

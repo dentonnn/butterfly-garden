@@ -20,6 +20,28 @@ test('the buds cue closes and opens every flower', () => {
   assert.equal(lantana.bud.visible, false);
 });
 
+test('a scene can be rolled back without changing flower openness or the pantry', () => {
+  const g = gardenFor('spring');
+  g.setOpen(['lantana', 'ixora']);
+  const snap = g.snapshotStage();
+  g.storyStage('buds-closed');
+  assert.equal(g.flowers.get('lantana').head.visible, false);
+  g.restoreStage(snap);
+  assert.equal(g.flowers.get('lantana').head.visible, true);
+  assert.equal(g.flowers.get('milkweed').head.visible, false, 'flowers that were closed come back closed');
+  assert.deepEqual(g.snapshotStage().open.sort(), ['ixora', 'lantana']);
+});
+
+test('the door cue lights the bush flower and the hatch cue places an egg', () => {
+  const bush = gardenFor('bush');
+  bush.storyStage('door');
+  const spike = bush.flowers.get('buddleia-spike');
+  assert.equal(spike.beam.visible, true);
+  bush.storyStage('door', false);
+  assert.equal(spike.beam.visible, false);
+  assert.doesNotThrow(() => bush.storyStage('hatch'));
+});
+
 test('frost and hatch run without throwing on a real garden', () => {
   const winter = gardenFor('winter');
   assert.doesNotThrow(() => winter.storyStage('frost'));

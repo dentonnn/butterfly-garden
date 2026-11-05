@@ -44,6 +44,7 @@ test('a big story card shows the glyph and the accent colour', () => {
   assert.equal(card.classList.contains('big-story'), true);
   assert.equal(glyph.textContent, '🌼');
   assert.equal(glyph.hidden, false);
+  assert.equal(find((n) => n.classList.contains('card-firefly')).hidden, false, 'the firefly should ride on the story card');
   ui.hideCard();
   assert.equal(card.hidden, true);
 });
@@ -53,6 +54,7 @@ test('a plain card has no glyph and no big-story styling', () => {
   ui.showCard('Plain.', 'Next');
   assert.equal(byClass('card-glyph').hidden, true);
   assert.equal(storyCard().classList.contains('big-story'), false);
+  assert.equal(find((n) => n.classList.contains('card-firefly')).hidden, true, 'a plain card has no firefly');
 });
 
 test('the story caption shows and hides', () => {
