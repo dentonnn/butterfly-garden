@@ -1,17 +1,18 @@
 // Voice narration catalogue. Pure: builds every spoken line from the chapters so the recorder and the game agree.
 // Written for a three-year-old: short lines, concrete words, present tense. See tests/narration-length.test.js.
 import { CHAPTERS } from './chapters/index.js';
+import { SCENES } from './story.js';
 
 const INTRO = {
-  spring: 'Hello, little butterfly! This is our garden.',
-  autumn: 'The leaves are gold. The wind is waking.',
-  winter: 'Brrr! Frost on the grass. The flowers are sleepy.',
-  bush: 'We are tiny now! This bush is our world.',
+  spring: 'Hello, Butter! This is our garden.',
+  autumn: 'The leaves are gold, Butter. The wind is waking.',
+  winter: 'Brrr, Butter! Frost on the grass.',
+  bush: 'We are tiny, Butter! This bush is our world.',
 };
 const END = {
-  spring: 'Well done! Your egg is safe on the milkweed.',
+  spring: 'Well done, Butter! Your egg is safe.',
   autumn: 'We flew with our friends. Now the cold comes.',
-  winter: 'We made it! The first bud is opening.',
+  winter: 'We made it, Butter! The first bud opens.',
   bush: 'A whole world inside a bush. What an adventure!',
 };
 const GOTO = {
@@ -86,6 +87,7 @@ export function buildLines(chapters = CHAPTERS) {
     if (f.gift && !seenGift.has(f.gift.id)) { seenGift.add(f.gift.id); push(`gift:${f.gift.id}`, `A gift! ${f.gift.name}. ${f.gift.desc}`); }
   }
   for (const [id, text] of Object.entries(SYSTEM)) push(id, text);
+  for (const scene of Object.values(SCENES)) scene.beats.forEach((b, i) => push(`scene:${scene.id}:${i}`, b.text));
   return lines;
 }
 export const LINES = buildLines();

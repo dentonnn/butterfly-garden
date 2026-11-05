@@ -348,6 +348,14 @@ export function buildGarden(scene, chapter) {
     setDusk(u) { const c = skyDay.clone().lerp(skyDusk, u); scene.fog.color.copy(c); hemi.intensity = 0.75 - 0.4 * u; sun.intensity = 1.35 - 0.8 * u; sky.setDusk(u); if (grass) grass.mesh.material.uniforms.uFog.value.copy(c); },
     setViewer(p) { sky.follow(p); },
     setShadows(on) { sun.castShadow = !!on; },
+    // story beats drive small, reversible staging cues; unknown names are ignored
+    storyStage(name, on = true) {
+      if (name === 'buds-closed') garden.setOpen([]);
+      else if (name === 'buds-open') garden.setOpen(null);
+      else if (name === 'leaves') garden.setWind(on ? { x: 0.7, z: 0.3 } : null);
+      else if (name === 'frost') { garden.setSnow(!!on); if (on) garden.setPantry(0); }
+      else if (name === 'hatch' && on) garden.applyReward('egg');
+    },
     setPantry(n) { jars.forEach((j, i) => { j.visible = i < n; }); },
     placeMantis(id) { mantis.visible = !!id; if (id) { const f = flowers.get(id).data; mantis.position.set(f.x + 0.35, f.gy + f.h + 0.15, f.z); } },
     placeLizard(id) { lizard.visible = !!id; if (id) { const f = flowers.get(id).data; lizard.position.set(f.x + 1.2, gy(f.x + 1.2, f.z + 0.8) + 0.18, f.z + 0.8); lizard.rotation.y = -0.8; } },
