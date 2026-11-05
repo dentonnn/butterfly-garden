@@ -36,6 +36,10 @@ Being caught in autumn and winter sends her back to the start of that flight min
 
 Every chapter has live weather: wind that shifts and gusts (the HUD arrow points where the wind blows relative to her nose), spring showers that drift across the garden, winter snow that slows her, and warm thermals (faint golden patches) that lift her for free. The garden has hills (some flowers sit on hilltops, the Bauhinia blooms at the top of a tree), trees to dodge, and hollow trees with a hole to fly through.
 
+## Story
+
+Butter lives in this garden. On a new game each chapter opens with a short in-engine storybook scene (title intro, spring, autumn, winter, the bush door, and a finale after the bush), and every mission card is a story beat rather than an errand. Scenes are at most 20 seconds, narrated, advance on their own, and skip with Enter or Space — nothing else skips. Pause → **▶ Watch story again** replays the current chapter's scene. All scene text lives in `src/story.js`.
+
 ## The kite
 
 Autumn mission 5 and winter mission 6: a black kite chases her and the hide leaf is no use. Fly through the glowing hollow tree (hold SHIFT to stay ahead); the kite cannot follow. Winter has two hollow trees to thread.

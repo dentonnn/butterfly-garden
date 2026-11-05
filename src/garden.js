@@ -325,6 +325,12 @@ export function buildGarden(scene, chapter) {
       }
       return any;
     },
+    resetFade() {
+      for (const o of occluders) {
+        o.material.opacity = 1;
+        for (const c of o.children) if (c.name === 'outline') c.visible = true;
+      }
+    },
     occlusionDistance(rayFrom, rayTo) {
       // nearest visible blocker between the butterfly and the desired camera position
       const dir = new THREE.Vector3().subVectors(rayTo, rayFrom); const len = dir.length();

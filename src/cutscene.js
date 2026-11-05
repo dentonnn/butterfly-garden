@@ -16,6 +16,14 @@ export function cameraAt(scene, anchor, t) {
   };
 }
 
+// A chapter's opening scene plays on a fresh start, not on Continue, and never when
+// the chapter has no scene. A deliberate replay bypasses the check.
+export function shouldPlayOpen(scene, save = {}, replay = false) {
+  if (!scene) return false;
+  if (replay) return true;
+  return (save.missionIndex ?? 0) === 0 && (save.gifts ?? []).length === 0 && (save.discoveries ?? []).length === 0;
+}
+
 // Fires onBeat(index) once per beat, in order, and onEnd() once at the end or on skip.
 export function createPlayer(scene, { onBeat = () => {}, onEnd = () => {} } = {}) {
   const total = sceneDuration(scene);

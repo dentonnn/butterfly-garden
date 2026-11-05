@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENES, sceneDuration } from '../src/story.js';
-import { cameraAt, createPlayer } from '../src/cutscene.js';
+import { cameraAt, createPlayer, shouldPlayOpen } from '../src/cutscene.js';
 
 const anchor = { x: 1, y: 2, z: -3 };
 
@@ -58,4 +58,14 @@ test('skipping ends the scene immediately and only once', () => {
   p.skip();
   p.tick(5);
   assert.equal(ends.length, 1, 'a second skip or a tick must not end it again');
+});
+
+test('the opening scene plays only on a fresh start', () => {
+  const scene = SCENES['spring-open'];
+  assert.equal(shouldPlayOpen(scene, { missionIndex: 0, gifts: [], discoveries: [] }), true, 'fresh start');
+  assert.equal(shouldPlayOpen(scene, { missionIndex: 1, gifts: [], discoveries: [] }), false, 'continued save');
+  assert.equal(shouldPlayOpen(scene, { missionIndex: 0, gifts: ['scent'], discoveries: [] }), false, 'a save with gifts');
+  assert.equal(shouldPlayOpen(scene, { missionIndex: 0, gifts: [], discoveries: [{ id: 'x' }] }), false, 'a save with discoveries');
+  assert.equal(shouldPlayOpen(null, {}), false, 'no scene');
+  assert.equal(shouldPlayOpen(scene, { missionIndex: 3 }, true), true, 'replay');
 });

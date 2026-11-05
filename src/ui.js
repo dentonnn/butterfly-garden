@@ -9,7 +9,7 @@ const describeHelper = (v) => v < 0.3 ? 'free flight' : v < 1 ? 'a little' : v <
 
 export function createUI({ chapter, chapters = [], settings = { helper: 1.2, volume: 0.7, muted: false, narration: true, shadows: true },
   onStart, onNewGame, onFly, onHelper, onVolume, onMute, onNextTrack, onChapter, onRestart, onPause, onResume, onNarration = () => {}, onShuffle = () => {}, onShadows = () => {},
-  onLearning = () => {}, onCopyStats = () => {} }) {
+  onLearning = () => {}, onCopyStats = () => {}, onReplayStory = () => {} }) {
   const root = document.getElementById('overlay');
 
   // ---------- HUD
@@ -77,6 +77,9 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
   const copyBtn = el('button', 'small', 'Copy report'); copyBtn.title = 'Where she got stuck, for the next polish round'; mLearn.appendChild(copyBtn); menu.appendChild(mLearn);
   learnBtn.onclick = () => { const v = !learnBtn.classList.contains('on'); learnBtn.classList.toggle('on', v); learnBtn.textContent = v ? 'On' : 'Off'; onLearning(v); };
   copyBtn.onclick = () => onCopyStats();
+  const mStory = el('div', 'row');
+  const replayBtn = el('button', 'small', '▶ Watch story again'); mStory.appendChild(replayBtn); menu.appendChild(mStory);
+  replayBtn.onclick = () => onReplayStory();
   const mBottom = el('div', 'row');
   const shuffleBtn = el('button', 'small', '🎲 Shuffle garden'); shuffleBtn.title = 'A new layout for this chapter'; mBottom.appendChild(shuffleBtn); shuffleBtn.onclick = () => onShuffle();
   const restartBtn = el('button', 'small', 'Restart chapter'); mBottom.appendChild(restartBtn); restartBtn.onclick = () => onRestart();
@@ -91,10 +94,17 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
 
   // ---------- story card, toast, banner, flash, end
   const card = el('div', 'card'); card.hidden = true;
+  const cardGlyph = el('div', 'card-glyph'); cardGlyph.hidden = true; card.appendChild(cardGlyph);
   const cardText = el('p'); card.appendChild(cardText);
   const cardBtn = el('button', 'big', 'Fly!'); card.appendChild(cardBtn);
   root.appendChild(card);
   cardBtn.onclick = () => onFly();
+
+  // story caption: narration text the parent can read, plus a skip hint (no reading needed to play)
+  const storyBar = el('div', 'storybar'); storyBar.hidden = true;
+  const storyText = el('p'); storyBar.appendChild(storyText);
+  storyBar.appendChild(el('small', null, 'Enter to skip'));
+  root.appendChild(storyBar);
 
   const toastEl = el('div', 'toast'); toastEl.hidden = true; root.appendChild(toastEl);
   let toastTimer = null;
@@ -121,8 +131,20 @@ export function createUI({ chapter, chapters = [], settings = { helper: 1.2, vol
       const legs = Array.from({ length: legsTotal }, (_, k) => `<span class="leg${k < legsDone ? ' on' : ''}"></span>`).join('');
       label.innerHTML = `<span class="legs">${legs}</span><span class="dot" style="background:#${(colour ?? 0xffffff).toString(16).padStart(6, '0')}"></span><span>Fly to: ${targetName}</span><small class="dim">  ${i + 1}/${n}</small>`;
     },
-    showCard(text, button = 'Fly!') { cardText.textContent = text; cardBtn.textContent = button; card.hidden = false; },
+    showCard(text, button = 'Fly!', opts = {}) {
+      cardText.textContent = text;
+      cardBtn.textContent = button;
+      const glyph = opts.glyph ?? '';
+      cardGlyph.textContent = glyph;
+      cardGlyph.hidden = !glyph;
+      cardGlyph.style.setProperty('--accent', opts.colour != null ? `#${opts.colour.toString(16).padStart(6, '0')}` : 'rgba(232,180,90,0.5)');
+      card.classList.toggle('big-story', !!opts.big || !!glyph);
+      card.hidden = false;
+    },
     hideCard() { card.hidden = true; },
+    showStory(text) { storyText.textContent = text; storyBar.hidden = false; },
+    hideStory() { storyBar.hidden = true; },
+    setHudVisible(v) { hud.hidden = !v; topright.hidden = !v; },
     cardOpen() { return !title.hidden || !card.hidden || !end.hidden; },
     toast(titleText, text, ms = 4500) {
       toastEl.innerHTML = `<b>${titleText}</b>${text}`; toastEl.hidden = false; toastEl.style.opacity = '1';

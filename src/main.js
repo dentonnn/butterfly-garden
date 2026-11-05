@@ -17,6 +17,8 @@ import { normalizeSave } from './save.js';
 import { createStats, makeStallTracker } from './stats.js';
 import { cameraView, boomFactor, modeFloor, shouldRelease } from './camera.js';
 import { guidePoint } from './guide.js';
+import { SCENES } from './story.js';
+import { createPlayer, cameraAt, shouldPlayOpen } from './cutscene.js';
 
 // ---------- chapter and settings
 const baseChapter = getChapter(new URLSearchParams(location.search).get('chapter') || 'spring');
@@ -108,15 +110,64 @@ let appliedRewards = [];
 let lastBanner = '';
 let fenceRadius = chapter.fenceRadius, windVec = null, sunsetLeft = null, sunsetTotal = null;
 let boomF = 1, boomClear = 0, boomReleasing = false, camBlockedT = 0;
+let cut = null, pendingAfterStory = null, finaleShown = false;
 const toastQ = []; let toastBusyUntil = 0;
 function say(title, text, ms = 4500) { toastQ.push({ title, text, ms }); }
 function pumpToasts() { if (time < toastBusyUntil || !toastQ.length) return; const t = toastQ.shift(); ui.toast(t.title, t.text, t.ms); toastBusyUntil = time + t.ms / 1000 + 0.3; }
 function missionNow() { return M.currentMission(ms, chapter); }
 function clearToasts() { toastQ.length = 0; toastBusyUntil = 0; ui.hideToast(); }
 
+// ---------- story scenes
+function storyAnchor(scene) {
+  const a = scene.anchor ?? 'home';
+  if (a === 'pond') return { x: chapter.pond.x, y: gy(chapter.pond.x, chapter.pond.z) + 1, z: chapter.pond.z };
+  if (a.startsWith('flower:')) { const st = garden.flowers.get(a.slice(7)); if (st) return { x: st.data.x, y: st.data.gy + 0.8, z: st.data.z }; }
+  if (a.startsWith('hazard:')) { const h = HZ.find(x => x.id === a.slice(7)); if (h) return { x: h.x, y: gy(h.x, h.z), z: h.z }; }
+  return { x: chapter.home.x, y: gy(chapter.home.x, chapter.home.z), z: chapter.home.z };
+}
+function startScene(id, after = null) {
+  const scene = SCENES[id];
+  if (!scene || cut) return false;
+  const anchor = storyAnchor(scene);
+  const wasPaused = paused;
+  pendingAfterStory = after;
+  ui.setHudVisible(false);
+  paused = true;
+  garden.resetFade();
+  cut = { scene, anchor, wasPaused, player: null };
+  cut.player = createPlayer(scene, {
+    onBeat: (i) => {
+      const beat = scene.beats[i];
+      if (beat.stage && beat.stage !== 'none') garden.storyStage(beat.stage, true);
+      const face = Math.atan2(anchor.x - (anchor.x + 1.8), anchor.z - (anchor.z + 1.8));
+      b = { ...b, x: anchor.x + 1.8, y: anchor.y + 2.2, z: anchor.z + 1.8, heading: face, vy: 0, turnRate: 0 };
+      ui.showStory(beat.text);
+      L(`scene:${scene.id}:${i}`);
+    },
+    onEnd: () => endScene(),
+  });
+  cut.player.tick(0);
+  return true;
+}
+function endScene() {
+  if (!cut) return;
+  const wasPaused = cut.wasPaused;
+  cut = null;
+  ui.hideStory();
+  ui.setHudVisible(true);
+  garden.storyStage('buds-open');
+  paused = wasPaused;
+  const after = pendingAfterStory; pendingAfterStory = null;
+  if (after) after();
+}
+
 // ---------- input
 const keys = new Set();
 addEventListener('keydown', e => {
+  if (cut) {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { cut.player.skip(); e.preventDefault(); }
+    return;
+  }
   if (e.code === 'Escape') { togglePause(!menuOpen); e.preventDefault(); return; }
   if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') && !e.repeat) {
     // a visible card, menu or end screen: Enter/Space presses its main button (Start, Fly!, Next, Morning, Resume, next chapter)
@@ -156,14 +207,27 @@ const ui = createUI({
   onResume: () => togglePause(false),
   onNarration: v => { voice.setEnabled(v); settings.narration = v; saveSettings(); },
   onLearning: v => { stats.setEnabled(v); settings.learning = v; saveSettings(); },
+  onReplayStory: () => { if (cut) return; const id = SCENES[`${chapter.id}-open`] ? `${chapter.id}-open` : 'intro'; togglePause(false); startScene(id, () => { if (!ui.cardOpen()) paused = false; }); },
   onCopyStats: () => { flushBlock(); const text = stats.report(); const done = () => say('Report copied', 'Paste it anywhere to see where she got stuck.', 4000); const fail = () => { console.log(text); say('Report ready', 'Clipboard blocked — the report is in the browser console.', 5000); }; try { const clip = navigator.clipboard; if (clip && clip.writeText) clip.writeText(text).then(done, fail); else fail(); } catch { fail(); } },
   onShadows: v => { renderer.shadowMap.enabled = v; garden.setShadows(v); settings.shadows = v; saveSettings(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); },
   onShuffle: () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); localStorage.setItem(SAVE_KEY, JSON.stringify({ ...s, seed: (Date.now() % 1000000) + 1, done: false })); } catch {} location.reload(); },
-  onStart: () => { audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); if (chapter.biome === 'bush') audio.setAmbience('leaves'); ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); },
+  onStart: () => {
+    audio.start(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setLayers(ms.layers); if (chapter.biome === 'bush') audio.setAmbience('leaves');
+    ui.hideTitle(); ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries);
+    const play = () => { if (ms.missionIndex === 0) L(`intro:${chapter.id}`); showMissionCard(); save(); };
+    const open = SCENES[`${chapter.id}-open`];
+    if (!canContinue && shouldPlayOpen(open, { missionIndex: ms.missionIndex, gifts: ms.gifts, discoveries: ms.discoveries }) && startScene(open.id, play)) return;
+    play();
+  },
   onNewGame: () => { try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); },
   onFly: () => {
     if (cardStage === 'reward') {
-      if (ms.phase === 'chapter-done') { ui.hideCard(); const next = getChapter(nextChapterId(chapter.id)); ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); L(`end:${chapter.id}`, { interrupt: true }); return; }
+      if (ms.phase === 'chapter-done') {
+        ui.hideCard(); const next = getChapter(nextChapterId(chapter.id));
+        const finish = () => { ui.showEnd(pendingCard, { nextId: next.id, nextLabel: next.id === 'spring' ? 'Play spring again' : `Next: ${next.subtitle}` }); L(`end:${chapter.id}`, { interrupt: true }); };
+        if (chapter.id === 'bush' && !finaleShown && SCENES.finale) { finaleShown = true; startScene('finale', finish); return; }
+        finish(); return;
+      }
       showMissionCard(); return;
     }
     ui.hideCard(); paused = false; ms = M.beginFlight(ms); flightStart = time; stats.missionStart(ms.missionIndex); setupMission(); audio.sfx('takeoff'); save();
@@ -178,7 +242,9 @@ function togglePause(open) {
 }
 function showMissionCard() {
   cardStage = 'mission'; paused = true;
-  const m = missionNow(); ui.showCard(m.card, 'Fly!'); refreshTarget();
+  const m = missionNow(); refreshTarget();
+  const tf = chapter.flowers.find(f => f.id === M.currentTargetId(ms, chapter));
+  ui.showCard(m.card, 'Fly!', { glyph: tf ? '🌼' : '🏡', colour: tf?.colour, big: true });
   L(`card:${chapter.id}:${ms.missionIndex}`);
   L('follow');
   const tr = getTrack(chapter.tracks[ms.missionIndex % chapter.tracks.length]); audio.setTrack(tr); ui.setTrackName(tr.name);
@@ -297,7 +363,7 @@ function finishLanding() {
   const l = landing; landing = null; noLandUntil = time + 2.5;
   b = { ...b, y: l.pos.y + 1.2 };
   if (l.kind === 'home') {
-    cardStage = 'reward'; paused = true; ui.showCard(pendingCard, ms.phase === 'chapter-done' ? 'The end' : 'Next'); ui.showBanner(null);
+    cardStage = 'reward'; paused = true; ui.showCard(pendingCard, ms.phase === 'chapter-done' ? 'The end' : 'Next', { glyph: '🎁', big: true }); ui.showBanner(null);
     sunsetLeft = null; ui.setSunset(null); garden.setDusk(0); garden.setFenceRadius(chapter.fenceRadius); weather = setBaseWind(weather, null);
   }
   else audio.sfx('takeoff');
@@ -535,6 +601,13 @@ function animate(dt) {
     else { const u = clamp(chase.t / CHASE_RESOLVE, 0, 1); kp = chase.result === 'escaped' ? new THREE.Vector3(b.x - f.x * (chase.gap + u * 10), b.y + 2 + u * 14, b.z - f.z * (chase.gap + u * 10)) : new THREE.Vector3(b.x + f.x * u * 12, b.y + 1 + u * 10, b.z + f.z * u * 12); }
     kite.group.position.copy(kp); kite.group.lookAt(new THREE.Vector3(b.x, b.y, b.z)); kite.update(time); garden.setShadow(chase.phase === 'done' ? null : kp);
   }
+  if (cut) {
+    const shot = cameraAt(cut.scene, cut.anchor, cut.player.t);
+    camera.position.set(shot.position.x, shot.position.y, shot.position.z);
+    camera.lookAt(shot.look.x, shot.look.y, shot.look.z);
+    garden.setViewer(camera.position);
+    return;
+  }
   const close = enc && enc.phase === 'resolved' && enc.result === 'hidden';
   const chasing = chase && chase.phase === 'chasing';
   const mode = close ? 'hidden' : chasing ? 'chase' : 'normal';
@@ -570,6 +643,7 @@ function animate(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  if (cut) cut.player.tick(dt);
   if (!paused && !menuOpen) simulate(dt);
   {
     const goal = targetPoint();
@@ -590,6 +664,7 @@ const canContinue = load();
 ui.setGifts(ms.gifts, allGifts); ui.setDiscoveries(ms.discoveries); ui.setTank(ms.tank); refreshTarget();
 if (chapter.goal) { ui.setPantry(ms.pantry, chapter.goal.deliveries); garden.setPantry(ms.pantry); }
 ui.showTitle({ canContinue });
+if (!canContinue) { ui.hideTitle(); startScene('intro', () => ui.showTitle({ canContinue })); }
 requestAnimationFrame(frame);
 
 // Debug hooks for play tests.
@@ -601,6 +676,8 @@ window.__bgVoice = voice;
 window.__bgStats = () => ({ ...stats, report: () => { flushBlock(); return stats.report(); }, store: () => stats.store() });
 window.__bgBoom = () => boomF;
 window.__bgGuide = () => ({ visible: firefly.visible, pos: [ +firefly.position.x.toFixed(2), +firefly.position.y.toFixed(2), +firefly.position.z.toFixed(2) ] });
+window.__bgStory = () => ({ id: cut?.scene.id ?? null, beat: cut?.player.index ?? -1, t: cut ? +cut.player.t.toFixed(2) : 0, active: !!cut });
+window.__bgStartScene = (id) => startScene(id);
 window.__bgAudio = audio;
 window.__bgJump = (missionIndex) => { ms = { ...ms, missionIndex, phase: 'card', targetPos: 0, firedPredators: [], legFrom: 'home', tank: M.TANK_START }; clearEncounter(); clearChase(); showMissionCard(); };
 window.__bgTeleport = (x, y, z, heading) => { b = { ...b, x, y, z, heading: heading ?? b.heading }; };
