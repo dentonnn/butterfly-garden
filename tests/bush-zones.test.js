@@ -72,3 +72,32 @@ test('the prop budget stays bounded', () => {
     assert.ok(structures.mist.length <= 6);
   }
 });
+
+import { generateLayout } from '../src/layout.js';
+
+test('production layouts keep the promise: stems exist, forests are forests, landmarks are real', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const lay = generateLayout(raw(), seed);
+    const z = lay.zones;
+    assert.ok(z.stems.length >= 1, `seed ${seed}: a bush with no structure at all`);
+    z.zones.forEach((zone, i) => {
+      if (zone.kind === 'stemforest') {
+        const n = z.stems.filter(st => st.zoneIndex === i).length;
+        assert.ok(n >= 4, `seed ${seed}: stemforest with ${n} stems`);
+      }
+      if (zone.kind !== 'open') assert.ok(zone.landmark, `seed ${seed}: ${zone.kind} has no landmark`);
+    });
+  }
+});
+
+test('decorative zone props keep clear of every flower', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const lay = generateLayout(raw(), seed);
+    const s = lay.zones.structures;
+    for (const p of [...s.petals, ...s.leaves, ...s.bridges]) {
+      for (const f of lay.flowers) {
+        assert.ok(Math.hypot(p.x - f.x, p.z - f.z) >= 2.2, `seed ${seed}: ${p.zone} prop crowds ${f.id}`);
+      }
+    }
+  }
+});

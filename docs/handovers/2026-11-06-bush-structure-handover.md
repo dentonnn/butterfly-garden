@@ -7,9 +7,9 @@
 
 - **Size:** bush fence 30 → 48 m; flowers spread 0.37R–0.73R; hide leaves 0.24R–0.61R (8–10 of them); thermals 0.3R–0.6R; the eight authored trees moved to 0.95R; nectar drain 0.014 → 0.010.
 - **Zones:** `src/bush-zones.js` generates 4–6 zones per seed from {stemforest, cathedral, petalplateau, leafbridge, dewmarsh, open}, always with one open breathing space. Zones are ≥10 m apart and inside the fence.
-- **Structure:** giant stems (3–6 per seed, real collision via trunk hazards), petal plateaux at 2.5–5.4 m, leaf bridges, cathedral canopies, dew-marsh leaves and mist.
+- **Structure:** stem forests with 4–7 real colliders (at least one structural stem per bush, plus a 10-stem rim at 0.97R), petal plateaux at 2.5–5.4 m, leaf bridges, cathedral canopies, dew-marsh leaves and mist. Zone decorations fade when they block the camera.
 - **Clearance is enforced by construction and tests:** stems ≥3.2 m from every mission leg, ≥4.2 m from every flower, ≥3.2 m from hide leaves; near props stay out of the open zone.
-- **Budget:** ≤22 stems, ≤40 decorative shapes; 83 occluders on the sampled seed; 61 fps in headless Chrome.
+- **Budget:** ≤22 stems, ≤40 decorative shapes; 61 fps in headless Chrome.
 
 ## What needs you
 

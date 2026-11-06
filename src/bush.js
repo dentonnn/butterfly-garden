@@ -118,14 +118,17 @@ export function buildBush(scene, chapter, props, pal = paletteFor(chapter)) {
     zs.petals.forEach((p, i) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 7, 5), toon(PETAL_COLS[i % PETAL_COLS.length]));
       m.scale.set(1, 0.13, 1.4); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; addOutline(m, 0.09); zonesG.add(m);
+      occluders.push(fadeable(m));
     });
     zs.leaves.forEach((p, i) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 7, 5), toon(LEAF_COLS[i % LEAF_COLS.length]));
       m.scale.set(1.1, 0.08, 1.9); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; addOutline(m, 0.1); zonesG.add(m);
+      occluders.push(fadeable(m));
     });
     zs.bridges.forEach((b, i) => {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1.5, 7, 5), toon(LEAF_COLS[(i + 1) % LEAF_COLS.length]));
       m.scale.set(0.9, 0.06, b.len / 2.6); m.position.set(b.x, b.y, b.z); m.rotation.y = b.rot; addOutline(m, 0.09); zonesG.add(m);
+      occluders.push(fadeable(m));
     });
     zs.canopy.forEach((c, i) => {
       const m = new THREE.Mesh(new THREE.IcosahedronGeometry(c.r, 1), toon(i % 2 ? pal.canopy[1] : pal.canopy[0], { transparent: true, opacity: 0.94 }));

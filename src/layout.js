@@ -55,6 +55,23 @@ export function generateLayout(chapter, seed) {
     for (let i = 0; i < pts.length - 1; i++) { const leg = { a: pts[i], b: pts[i + 1], mission: m, index: i }; legs.push(leg); if (!pts[i].meadow && !pts[i + 1].meadow) gardenLegs.push(leg); }
   }
   const pickLeg = () => gardenLegs[Math.floor(rng() * gardenLegs.length)];
+  // the wasp gives 4 s to reach a leaf; at the bigger size every hunt leg needs one nearby
+  if (bushWorld) {
+    for (const m of chapter.missions) {
+      const pts = [home, ...m.flowers.map(id => byId[id]), home];
+      for (const pr of m.predators ?? []) {
+        if (pr.type !== 'wasp' || pr.mode !== 'hunt') continue;
+        const a = pts[pr.leg], b = pts[pr.leg + 1];
+        for (const t of [0.3, 0.65]) {
+          const q = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+          if (leaves.some(l => dist(l, q) <= 10)) continue;
+          const cand = tryPlace(() => ({ x: q.x + rand(-7, 7), z: q.z + rand(-7, 7) }),
+            p => flowers.every(f => dist(p, f) >= 3) && leaves.every(l => dist(p, l) >= 3) && dist(p, home) <= R - 3, 80);
+          if (cand) leaves.push({ x: +cand.x.toFixed(1), z: +cand.z.toFixed(1) });
+        }
+      }
+    }
+  }
   const onLeg = (leg, t, jitter = 2) => ({ x: +(leg.a.x + (leg.b.x - leg.a.x) * t + rand(-jitter, jitter)).toFixed(1), z: +(leg.a.z + (leg.b.z - leg.a.z) * t + rand(-jitter, jitter)).toFixed(1) });
 
   // hazards
@@ -105,6 +122,16 @@ export function generateLayout(chapter, seed) {
     for (const st of zones.stems) {
       trees.push({ x: st.x, z: st.z, h: st.h });
       hazards.push({ type: 'trunk', x: st.x, z: st.z, r: Math.max(0.4, +(st.h * 0.16).toFixed(2)), top: +(st.h * 2.2).toFixed(1) });
+    }
+  }
+
+  // the rim: a visible, solid wall of giant stems at 0.97R (resolution 5)
+  if (bush) {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.31;
+      const p = polar(a, 0.97 * R), h = +rand(6, 8).toFixed(1);
+      trees.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), h });
+      hazards.push({ type: 'trunk', x: +p.x.toFixed(1), z: +p.z.toFixed(1), r: Math.max(0.4, +(h * 0.16).toFixed(2)), top: +(h * 2.2).toFixed(1) });
     }
   }
 
