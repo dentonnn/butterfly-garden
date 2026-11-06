@@ -690,6 +690,7 @@ window.__bgVoice = voice;
 window.__bgStats = () => ({ ...stats, report: () => { flushBlock(); return stats.report(); }, store: () => stats.store() });
 window.__bgBoom = () => boomF;
 window.__bgGuide = () => ({ visible: firefly.visible, pos: [ +firefly.position.x.toFixed(2), +firefly.position.y.toFixed(2), +firefly.position.z.toFixed(2) ] });
+window.__bgZones = () => chapter.zones ?? null;
 window.__bgStory = () => ({ id: cut?.scene.id ?? null, beat: cut?.player.index ?? -1, t: cut ? +cut.player.t.toFixed(2) : 0, active: !!cut });
 window.__bgStartScene = (id) => startScene(id);
 window.__bgAudio = audio;
