@@ -1,6 +1,8 @@
 // Procedural garden layout. Pure and seeded: the same chapter + seed always gives the same garden.
 // Keeps every identity (flowers, gifts, missions, predators, look, weather) and re-places everything.
-export function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+import { bushZones } from './bush-zones.js';
+import { mulberry32 } from './rng.js';
+export { mulberry32 };
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function segDist(p, a, b) {
