@@ -14,7 +14,8 @@ function segDist(p, a, b) {
 export function generateLayout(chapter, seed) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + rng() * (b - a), ang = () => rand(0, Math.PI * 2);
-  const home = chapter.home, R = chapter.fenceRadius;
+  const home = chapter.home, R = chapter.fenceRadius, bushWorld = chapter.biome === 'bush';
+  const ringDist = () => bushWorld ? rand(0.38 * R, 0.72 * R) : rand(11, 22);
   const polar = (a, d) => ({ x: home.x + Math.cos(a) * d, z: home.z + Math.sin(a) * d });
   const tryPlace = (make, ok, tries = 60) => { for (let i = 0; i < tries; i++) { const p = make(); if (ok(p)) return p; } return null; };
 
@@ -31,9 +32,9 @@ export function generateLayout(chapter, seed) {
   const base = ang();
   garden.forEach((f, i) => {
     const slot = base + i * Math.PI * 2 / garden.length;
-    const p = tryPlace(() => polar(slot + rand(-0.3, 0.3), rand(11, 22)),
+    const p = tryPlace(() => polar(slot + rand(-0.3, 0.3), ringDist()),
       p => dist(p, home) >= 9 && dist(p, pond) >= pond.r + 3 && placedGarden.every(q => dist(p, q) >= 8), 120)
-      ?? tryPlace(() => polar(slot + rand(-0.6, 0.6), rand(11, 22)), p => dist(p, pond) >= pond.r + 3 && placedGarden.every(q => dist(p, q) >= 8), 200)
+      ?? tryPlace(() => polar(slot + rand(-0.6, 0.6), ringDist()), p => dist(p, pond) >= pond.r + 3 && placedGarden.every(q => dist(p, q) >= 8), 200)
       ?? polar(slot, 22);
     placedGarden.push({ ...f, x: +p.x.toFixed(1), z: +p.z.toFixed(1) });
   });
@@ -44,8 +45,8 @@ export function generateLayout(chapter, seed) {
 
   // hide leaves
   const leaves = [];
-  const nLeaves = 6 + Math.floor(rng() * 3);
-  for (let i = 0; i < nLeaves; i++) { const p = tryPlace(() => polar(ang(), rand(5, 18)), p => flowers.every(f => dist(p, f) >= 3) && leaves.every(l => dist(p, l) >= 3)); if (p) leaves.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) }); }
+  const nLeaves = bushWorld ? 8 + Math.floor(rng() * 3) : 6 + Math.floor(rng() * 3);
+  for (let i = 0; i < nLeaves; i++) { const p = tryPlace(() => polar(ang(), bushWorld ? rand(0.25 * R, 0.6 * R) : rand(5, 18)), p => flowers.every(f => dist(p, f) >= 3) && leaves.every(l => dist(p, l) >= 3)); if (p) leaves.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) }); }
 
   // mission legs (home → f1 → f2 → f3 → home), with meadow legs kept separate
   const legs = [], gardenLegs = [];
@@ -57,7 +58,7 @@ export function generateLayout(chapter, seed) {
   const onLeg = (leg, t, jitter = 2) => ({ x: +(leg.a.x + (leg.b.x - leg.a.x) * t + rand(-jitter, jitter)).toFixed(1), z: +(leg.a.z + (leg.b.z - leg.a.z) * t + rand(-jitter, jitter)).toFixed(1) });
 
   // hazards
-  const bush = chapter.biome === 'bush';
+  const bush = bushWorld;
   const hw = bush ? [2.2, 3.4] : [1.3, 1.7];
   const hazards = [];
   for (const h of chapter.hazards) {
@@ -92,15 +93,25 @@ export function generateLayout(chapter, seed) {
   const trees = [];
   for (const t of chapter.trees) {
     const d = dist(t, home);
-    if (d > 21 && d <= R + 5) { const a0 = Math.atan2(t.z - home.z, t.x - home.x) + pa; const p = polar(a0, d); trees.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: t.h }); }
+    if (d > 21 && d <= R + 5) { const a0 = Math.atan2(t.z - home.z, t.x - home.x) + pa; const p = polar(a0, bush ? 0.95 * R : d); trees.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: t.h }); }
   }
   if (meadow.length) for (const s of [-1, 1]) { const p = polar(Math.PI / 2 - meadowHeading + s * 0.42, rand(50, 62)); if (placedMeadow.every(f => dist(p, f) >= 6)) trees.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +rand(7, 9).toFixed(1) }); }
   for (const t of trunks) trees.push(t);
 
+  // bush structure: zones, and their stems become trees plus real trunk hazards
+  let zones = null;
+  if (bush) {
+    zones = bushZones({ ...chapter, home, flowers, leaves, pond, trees }, seed);
+    for (const st of zones.stems) {
+      trees.push({ x: st.x, z: st.z, h: st.h });
+      hazards.push({ type: 'trunk', x: st.x, z: st.z, r: Math.max(0.4, +(st.h * 0.16).toFixed(2)), top: +(st.h * 2.2).toFixed(1) });
+    }
+  }
+
   // thermals
   const thermals = [];
   const nTh = 2 + (rng() < 0.5 ? 1 : 0);
-  for (let i = 0; i < nTh; i++) { const p = tryPlace(() => polar(ang(), rand(6, 20)), p => trees.every(t => dist(p, t) >= 5) && hollowPositions.every(h => dist(p, h) >= 4)); if (p) thermals.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), r: +rand(3, 4.5).toFixed(1), lift: chapter.weather?.thermals?.[0]?.lift ?? 1.2 }); }
+  for (let i = 0; i < nTh; i++) { const p = tryPlace(() => polar(ang(), bush ? rand(0.3 * R, 0.6 * R) : rand(6, 20)), p => trees.every(t => dist(p, t) >= 5) && hollowPositions.every(h => dist(p, h) >= 4)); if (p) thermals.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), r: +rand(3, 4.5).toFixed(1), lift: chapter.weather?.thermals?.[0]?.lift ?? 1.2 }); }
 
-  return { ...chapter, seed, pond, hills, trees, flowers, leaves, hazards, weather: { ...chapter.weather, thermals }, meadowHeading: +meadowHeading.toFixed(3) };
+  return { ...chapter, seed, pond, hills, trees, flowers, leaves, hazards, zones, weather: { ...chapter.weather, thermals }, meadowHeading: +meadowHeading.toFixed(3) };
 }

@@ -13,7 +13,7 @@ for (const ch of CHAPTERS) {
       const home = g.home, byId = Object.fromEntries(g.flowers.map(f => [f.id, f]));
       assert.equal(g.flowers.length, ch.flowers.length); assert.deepEqual(g.flowers.map(f => f.id), ch.flowers.map(f => f.id));
       const garden = g.flowers.filter(f => !f.meadow), meadow = g.flowers.filter(f => f.meadow);
-      for (const f of garden) { const r = d(f, home); assert.ok(r >= 9 && r <= 22.5, `${ch.id}/${seed}: ${f.id} at ${r}`); assert.ok(d(f, g.pond) >= g.pond.r + 2.9, `${f.id} in the pond`); }
+      for (const f of garden) { const r = d(f, home); const [lo, hi] = ch.biome === 'bush' ? [0.37 * ch.fenceRadius, 0.73 * ch.fenceRadius] : [9, 22.5]; assert.ok(r >= lo && r <= hi, `${ch.id}/${seed}: ${f.id} at ${r}`); assert.ok(d(f, g.pond) >= g.pond.r + 2.9, `${f.id} in the pond`); }
       for (let i = 0; i < garden.length; i++) for (let j = i + 1; j < garden.length; j++) assert.ok(d(garden[i], garden[j]) >= 7.9, `${ch.id}/${seed}: ${garden[i].id} and ${garden[j].id} too close`);
       for (const f of meadow) { const r = d(f, home); assert.ok(r >= 53 && r <= 61, `meadow ${f.id} at ${r}`); }
       for (const h of g.hills) assert.ok(d(h, home) >= 7);

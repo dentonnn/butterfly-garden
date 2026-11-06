@@ -65,7 +65,7 @@ export function bushZones(chapter, seed = chapter.seed ?? 1) {
       if (!stemClear(p)) continue;
       if (Math.hypot(p.x - home.x, p.z - home.z) > R - 2) continue;
       if (stems.some(s => Math.hypot(p.x - s.x, p.z - s.z) < STEM_GAP)) continue;
-      return { x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +rand(4, 7).toFixed(1), zone: zone.kind };
+      return { x: +p.x.toFixed(1), z: +p.z.toFixed(1), h: +rand(5.6, 7).toFixed(1), zone: zone.kind };
     }
     return null;
   };

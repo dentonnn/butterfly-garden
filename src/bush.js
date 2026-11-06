@@ -28,7 +28,10 @@ export function bushProps(chapter) {
   }
   const MARGIN = 0.9;
   const clear = (p, sup) => legs.every(([a, b]) => segDist(p, a, b) >= sup + MARGIN) && chapter.flowers.every(f => Math.hypot(p.x - f.x, p.z - f.z) >= sup + 2.2);
-  const place = (sup) => { for (let i = 0; i < 240; i++) { const a = rand(0, Math.PI * 2), d = rand(4.5, 26); const p = { x: home.x + Math.cos(a) * d, z: home.z + Math.sin(a) * d }; if (clear(p, sup)) return { x: +p.x.toFixed(1), z: +p.z.toFixed(1) }; } return null; };
+  const R = chapter.fenceRadius ?? 30;
+  const openZones = (chapter.zones?.zones ?? []).filter(z => z.kind === 'open');
+  const inOpen = (p) => openZones.some(z => Math.hypot(p.x - z.x, p.z - z.z) < z.r);
+  const place = (sup) => { for (let i = 0; i < 240; i++) { const a = rand(0, Math.PI * 2), d = rand(4.5, R - 4); const p = { x: home.x + Math.cos(a) * d, z: home.z + Math.sin(a) * d }; if (clear(p, sup) && !inOpen(p)) return { x: +p.x.toFixed(1), z: +p.z.toFixed(1) }; } return null; };
 
   const petals = [], leaves = [], stems = [], canopy = [], shafts = [], dew = [], sparkles = [];
   for (let i = 0; i < 7; i++) {
@@ -108,6 +111,32 @@ export function buildBush(scene, chapter, props, pal = paletteFor(chapter)) {
     sway.push({ mesh: c, baseZ: 0, phase: i * 2.9, amp: 0.012, base: c.position.clone() });
   });
 
+  // zone structures: plateaux, bridges, cathedral canopy and dew marsh mist (all decoration only)
+  const zonesG = new THREE.Group(); zonesG.name = 'zones'; scene.add(zonesG);
+  const zs = chapter.zones?.structures;
+  if (zs) {
+    zs.petals.forEach((p, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 7, 5), toon(PETAL_COLS[i % PETAL_COLS.length]));
+      m.scale.set(1, 0.13, 1.4); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; addOutline(m, 0.09); zonesG.add(m);
+    });
+    zs.leaves.forEach((p, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 7, 5), toon(LEAF_COLS[i % LEAF_COLS.length]));
+      m.scale.set(1.1, 0.08, 1.9); m.position.set(p.x, p.y, p.z); m.rotation.y = p.rot; addOutline(m, 0.1); zonesG.add(m);
+    });
+    zs.bridges.forEach((b, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1.5, 7, 5), toon(LEAF_COLS[(i + 1) % LEAF_COLS.length]));
+      m.scale.set(0.9, 0.06, b.len / 2.6); m.position.set(b.x, b.y, b.z); m.rotation.y = b.rot; addOutline(m, 0.09); zonesG.add(m);
+    });
+    zs.canopy.forEach((c, i) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(c.r, 1), toon(i % 2 ? pal.canopy[1] : pal.canopy[0], { transparent: true, opacity: 0.94 }));
+      m.position.set(c.x, c.y, c.z); addOutline(m, 0.1); zonesG.add(m);
+    });
+    zs.mist.forEach((mz) => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(mz.r, 28), new THREE.MeshBasicMaterial({ color: 0xdfeeff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; m.position.set(mz.x, 0.12, mz.z); zonesG.add(m);
+    });
+  }
+
   // light shafts (hidden until the light-shafts reward)
   const shaftsG = new THREE.Group(); shaftsG.visible = false; scene.add(shaftsG);
   props.shafts.forEach(p => {
@@ -159,5 +188,5 @@ export function buildBush(scene, chapter, props, pal = paletteFor(chapter)) {
     if (effect === 'pollen') pollenG.visible = true;
     if (effect === 'lookout') lookoutG.visible = true;
   }
-  return { update, reward, occluders, lookoutG };
+  return { update, reward, occluders, lookoutG, zonesG };
 }
