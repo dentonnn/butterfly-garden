@@ -3,3 +3,4 @@ node_modules/
 voice/*.aiff
 .codex-review/
 voice/.kokoro/
+.smoke/
